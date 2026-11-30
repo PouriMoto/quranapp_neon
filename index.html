@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- app-base: «auto» = روی github.io زیرپوشهٔ مخزن، وگرنه ریشه. مقدار دستی هم می‌شود (مثلاً /quran) یا خالی = ریشه -->
+<meta name="app-base" content="auto">
+<meta name="theme-color" content="#00838f">
+<title>قرآن نئون</title>
+<script>
+// مبنای نسبی دارایی‌ها: لینک عمیق مثل /quran/2?ayah=255 هم CSS/JS را درست بارگیری کند.
+// auto: روی *.github.io (سایت پروژه‌ای) اولین بخش مسیر = نام مخزن؛ روی دامنهٔ اختصاصی/localhost ریشه.
+(function(){var m=document.querySelector('meta[name="app-base"]');var v=(m&&m.content)||'';var b;
+if(v==='auto'){var seg=location.pathname.split('/')[1]||'';b=/\.github\.io$/i.test(location.hostname)&&seg&&!/\.[a-z0-9]+$/i.test(seg)?'/'+seg:''}else b=v.replace(/\/$/,'');
+window.__QN_BASE=b;document.write('<base href="'+b+'/">')})();
+</script>
+<script>
+// جلوگیری از چشمک تم: تم ذخیره‌شده قبل از اولین رندر اعمال می‌شود.
+try{var p=JSON.parse(localStorage.getItem('qn.prefs')||'{}');var t=p.theme||'system';if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="قرآن نئون">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="قرآن‌خوان، حفظ و گنجینهٔ شخصی">
+<link rel="preload" href="fonts/vazirmatn-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="boot" id="boot" aria-live="polite">
+  <div class="boot-orb"><div class="glass-card"><div class="glass-mark">۞</div><div class="glass-quote" id="bootQuote" lang="ar">فَإِنَّ مَعَ الْعُسْرِ يُسْرًا</div><div class="glass-translation" id="bootTranslation">پس یقیناً با دشواری، آسانی است.</div><div class="boot-ref" id="bootRef">سوره شرح · آیه ۵</div></div></div>
+  <div class="boot-title">در حال آماده‌سازی قرآن</div><div class="boot-sub" id="bootSub">…</div>
+  <div class="boot-progress"><i id="bootProgress"></i></div><div class="boot-percent" id="bootPercent">۰٪</div>
+</div>
+<div id="app"></div>
+<noscript>برای استفاده از این برنامه جاوااسکریپت لازم است.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

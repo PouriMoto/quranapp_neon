@@ -1,0 +1,27 @@
+# انتشار خودکار روی GitHub Pages با هر push به main (اپ استاتیک است؛ build ندارد).
+# Settings → Pages → Source: «GitHub Actions». اگر ترجیح می‌دهید، به‌جای این فایل Source را «Deploy from a branch → main / (root)» بگذارید.
+name: Deploy to GitHub Pages
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: sw.js باید با فایل‌ها هم‌خوان باشد
+        run: node tools/stamp-sw.mjs --check
+      - name: فقط فایل‌های اپ
+        run: |
+          mkdir _site
+          cp -r index.html 404.html manifest.webmanifest sw.js .nojekyll css js fonts assets _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: d
+        uses: actions/deploy-pages@v4

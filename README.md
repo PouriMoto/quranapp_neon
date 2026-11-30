@@ -1,0 +1,16 @@
+# قرآن نئون (QuranHub Neon)
+قرآن‌خوان استاتیک و local-first، مکمل haramapp. بدون build.
+
+```
+node tests/serve.mjs . 4173     # http://localhost:4173
+node tests/e2e.mjs              # تست‌ها (playwright + mock API)
+node tests/probe-api.mjs        # تأیید API واقعی (روی کامپیوتر خودتان)
+node tests/e2e-pwa.mjs          # PWA + شبیه‌ساز GitHub Pages
+```
+## انتشار روی GitHub Pages (نسخهٔ v0.1)
+1. همهٔ فایل‌ها را در ریشهٔ مخزن بگذارید (شامل `.nojekyll`، `sw.js`، `manifest.webmanifest`، `404.html`).
+2. Settings → Pages → یکی از دو راه: **GitHub Actions** (فایل `.github/workflows/pages.yml` آماده است) یا **Deploy from a branch → main / (root)**.
+3. آدرس `https://USER.github.io/REPO/` بدون هیچ تنظیم دستی کار می‌کند: `app-base` روی `auto` است (روی github.io نام مخزن را برمی‌دارد؛ روی دامنهٔ اختصاصی یا ریشه، مبنا خالی است) و `404.html` هم خودکار است. فقط اگر مسیر دیگری می‌خواهید، `<meta name="app-base" content="/مسیر">` را دستی بگذارید.
+4. **بعد از هر تغییر فایل‌ها:** `node tools/stamp-sw.mjs` (فهرست پیش‌کش و نام کش `sw.js` را نو می‌کند تا کاربران اعلان «نسخهٔ جدید» بگیرند). `node tools/stamp-sw.mjs --check` فقط بررسی می‌کند. شمارهٔ نسخه در `js/version.js`.
+5. PWA فقط روی https کار می‌کند (github.io مشکلی ندارد). پس از اولین باز شدن، مرورگر پاپ‌آپ نصب را نشان می‌دهد (iOS: راهنمای «افزودن به صفحهٔ اصلی»).
+(راهنماهای `docs/` و `ai-handoff.md` عمداً در `.gitignore`اند و فقط روی کامپیوتر نگه داشته می‌شوند؛ راهنمای انتشار: `docs/deploy.md`.)

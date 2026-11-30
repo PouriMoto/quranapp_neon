@@ -1,0 +1,29 @@
+/* توکن‌ها: تم روشن = هویت haramapp (فیروزه‌ای/طلایی/کرم)، تم تاریک = نئون فیروزه‌ای POC */
+@font-face{font-family:'Vazirmatn';src:url(../fonts/vazirmatn-arabic-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E,U+066A-066C}
+@font-face{font-family:'Vazirmatn';src:url(../fonts/vazirmatn-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Amiri Quran';src:url(../fonts/amiri-quran-arabic-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Scheherazade New';src:url(../fonts/scheherazade-new-arabic-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Scheherazade New';src:url(../fonts/scheherazade-new-arabic-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+:root{
+  --font:'Vazirmatn',system-ui,sans-serif;
+  --font-quran:'Amiri Quran','Scheherazade New',serif;
+  --ar-size:30px;--tr-size:15px;--radius:20px;--radius-s:12px;--nav-h:68px;--header-h:58px;
+  --tap:44px;
+}
+:root,[data-theme=light]{
+  color-scheme:light;
+  --bg:#faf8f5;--surface:#fff;--surface-2:#f4efe6;--text:#2c3e50;--muted:#5f6f70;--border:#ebe5db;
+  --primary:#00838f;--primary-strong:#005662;--primary-ink:#fff;--primary-soft:#e1f3f4;--link:#005662;
+  --accent:#d4af37;--accent-soft:#fdf5e6;--danger:#b3261e;
+  --sel:#e6f5f6;--play:#fdf5e6;--glow:none;--shadow:0 2px 8px rgba(0,0,0,.05);--shadow-up:0 -4px 18px rgba(0,60,70,.10);
+  --scrim:rgba(20,40,45,.45);--header-bg:rgba(250,248,245,.92);
+}
+[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#061315;--surface:#0b2022;--surface-2:#10292b;--text:#e9fffb;--muted:#89aaa8;--border:#1d4142;
+  --primary:#36ffe0;--primary-strong:#13cdbb;--primary-ink:#032321;--primary-soft:#123a38;--link:#36ffe0;
+  --accent:#e5c985;--accent-soft:#1c2a24;--danger:#ff8b9b;
+  --sel:#0f3433;--play:#17332e;--glow:0 0 22px rgba(54,255,224,.22);--shadow:0 12px 40px rgba(0,0,0,.35);--shadow-up:0 -10px 40px rgba(0,0,0,.4);
+  --scrim:rgba(0,0,0,.6);--header-bg:rgba(6,19,21,.88);
+}
+html[data-arfont=scheherazade]{--font-quran:'Scheherazade New','Amiri Quran',serif}

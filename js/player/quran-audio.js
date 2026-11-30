@@ -1,0 +1,78 @@
+// چسب بین پلیر و داده: پخش از آیهٔ انتخابی، پخش تک‌آیه، صف زنده (دسته‌ای)، حل منبع از کش، ادامه به سورهٔ بعد.
+import { player, setContinuous } from './player.js'
+import { streamSurah, ensureAyahs } from '../data/quran.js'
+import { getAudioBlob } from '../data/downloads.js'
+import { getPrefs, onPrefs } from '../state/prefs.js'
+import { surahByN } from '../data/surahs.js'
+import { loadEditions } from '../data/editions.js'
+import { fa } from '../lib/format.js'
+import { toast } from '../ui/toast.js'
+
+let reciterName = ''
+const mkTrack = (s, it, reciter, extra = {}) => ({
+  id: `${reciter}|${s}|${it.n}`, src: it.audio, surah: s, ayah: it.n, reciter, count: surahByN(s).count,
+  title: `سوره ${surahByN(s).fa} · آیه ${fa(it.n)}`, subtitle: reciterName || 'قاری', ...extra,
+})
+
+player.resolver = async (t) => {
+  const blob = t.reciter ? await (t.bism ? getAudioBlob(t.reciter, 1, 1) : getAudioBlob(t.reciter, t.surah, t.ayah)) : null
+  return blob ? URL.createObjectURL(blob) : t.src
+}
+player.onQueueEnd = async () => {
+  const s = player.current?.surah
+  if (!s || s >= 114) return false
+  await playAyah(s + 1, 1); return true
+}
+const refreshReciterName = () => loadEditions().then((e) => { reciterName = e.reciters?.find((r) => r.id === getPrefs().reciter)?.name || reciterName }).catch(() => {})
+export function initAudio() {
+  const apply = (_p, patch) => {
+    const p = getPrefs(); setContinuous(p.continuous)
+    if (!patch || 'repeat' in patch) player.setRepeat({ ...p.repeat, count: p.repeat.count || Infinity })
+    if (patch && 'rate' in patch && p.rate !== player.rate) player.setRate(p.rate)
+    if (patch && 'reciter' in patch) refreshReciterName()
+  }
+  apply(); onPrefs(apply)
+  const p = getPrefs(); if (p.rate !== player.rate && !localStorage.getItem('qn.rate')) player.setRate(p.rate)
+  refreshReciterName()
+}
+
+/** «بسم‌الله» آغاز سوره: صوت آیهٔ ۱ سورهٔ حمد با همان قاری (سوره‌های ۱ و ۹ ندارند). ناموفق = بی‌صدا حذف. */
+async function bismTrack(s, reciter) {
+  if (s === 1 || s === 9) return null
+  try {
+    const it = (await ensureAyahs(reciter, 1, 1)).find((x) => x.n === 1)
+    if (!it?.audio) return null
+    return { id: `${reciter}|${s}|bism`, src: it.audio, surah: s, ayah: 0, bism: true, reciter, count: surahByN(s).count, title: `سوره ${surahByN(s).fa} · بسم‌الله`, subtitle: reciterName || 'قاری' }
+  } catch { return null }
+}
+
+/** پخش از آیهٔ n سورهٔ s تا پایان سوره (و در صورت تنظیم، سورهٔ بعد). شروع از آیهٔ ۱ = با «بسم‌الله» (به‌جز حمد و توبه). */
+export function playAyah(s, n = 1) {
+  const reciter = getPrefs().reciter
+  const queue = []; let started = false
+  const bismP = n === 1 ? bismTrack(s, reciter) : Promise.resolve(null)
+  return new Promise((resolve) => {
+    const finish = (ok) => { if (!started) { started = true; resolve(ok) } }
+    streamSurah(reciter, s, {
+      need: n + 4,
+      onBatch: (items) => {
+        for (let i = 0; i < items.length; i++) if (items[i].audio && !queue.some((t) => t.ayah === items[i].n)) queue.push(mkTrack(s, items[i], reciter))
+        queue.sort((a, b) => a.ayah - b.ayah)
+        if (!started) { const t = queue.find((x) => x.ayah === n); if (t) { started = true; resolve(true); bismP.then((b) => { if (b) { queue.unshift(b); player.play(b, queue) } else player.play(t, queue) }) } }
+      },
+    }).then(() => { if (!started) { toast('فایل صوتی این آیه در پاسخ API پیدا نشد', 'warn'); finish(false) } })
+      .catch((e) => { if (!started) { toast('دریافت صوت ناموفق: ' + (e.message || ''), 'warn'); finish(false) } })
+  })
+}
+
+/** پخش فقط همان یک آیه (بدون رفتن به آیهٔ بعد). تکرار آیه/بازه همچنان طبق تنظیمات کار می‌کند. */
+export async function playSingle(s, n) {
+  const reciter = getPrefs().reciter
+  try {
+    const items = await ensureAyahs(reciter, s, n)
+    const it = items.find((x) => x.n === n)
+    if (!it?.audio) { toast('فایل صوتی این آیه در پاسخ API پیدا نشد', 'warn'); return false }
+    const t = mkTrack(s, it, reciter, { single: true })
+    player.play(t, [t]); return true
+  } catch (e) { if (!e.aborted) toast('دریافت صوت ناموفق: ' + (e.message || ''), 'warn'); return false }
+}

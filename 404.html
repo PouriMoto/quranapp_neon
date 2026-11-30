@@ -1,0 +1,9 @@
+<!doctype html><html lang="fa"><head><meta charset="utf-8"><title>…</title>
+<script>
+// GitHub Pages: هر مسیر ناشناخته (مثل /quran/2?ayah=255) به index.html برگردانده می‌شود و مسیر اصلی بازیابی می‌شود.
+// خودکار: روی *.github.io (سایت پروژه‌ای) یک بخش پایه (نام مخزن)، وگرنه ریشه. برای حالت دیگر، segments را دستی بگذارید.
+var segments = /\.github\.io$/i.test(location.hostname) ? 1 : 0;
+var l = location;
+try { sessionStorage.setItem('qn.redirect', l.pathname + l.search + l.hash); } catch (e) {}
+l.replace(l.protocol + '//' + l.host + l.pathname.split('/').slice(0, 1 + segments).join('/') + '/');
+</script></head><body></body></html>

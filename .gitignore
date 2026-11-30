@@ -1,0 +1,16 @@
+# ——— فقط روی کامپیوتر شما (به GitHub نمی‌رود) ———
+docs/
+ai-handoff.md
+
+# اختیاری: اگر نمی‌خواهید عمومی شوند، # را بردارید
+# tests/
+# apps-script/
+
+# سیستم/ویرایشگر
+.DS_Store
+Thumbs.db
+node_modules/
+*.log
+*.zip
+.vscode/
+.idea/

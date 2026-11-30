@@ -1,0 +1,119 @@
+// پلیر سراسری، هم‌رفتار با پلیر haramapp: یک Audio، صف، ادامهٔ پخش (resume با src تنبل)، سرعت، تایمر خواب، MediaSession.
+// افزوده برای قرآن: تکرار آیه / بازهٔ آیات، پخش پیوسته، حل منبع از کش محلی (بلوب IndexedDB).
+import { Emitter } from '../lib/events.js'
+import { readJson, writeJson, removeKey } from '../lib/storage.js'
+import { sanitizeRate, nextRate } from './rate.js'
+import { toast } from '../ui/toast.js'
+import { sleep } from './sleep.js'
+
+const RESUME = 'resume'
+class Player extends Emitter {
+  audio = new Audio()
+  queue = []          // آرایهٔ زنده؛ می‌تواند در پس‌زمینه بلندتر شود
+  current = null
+  playing = false
+  error = false
+  rate = sanitizeRate(readJson('rate', 1))
+  repeat = { mode: 'off', count: 3, from: 1, to: 1 }
+  played = 0          // تعداد دفعات پخش‌شدهٔ آیهٔ جاری (برای تکرار)
+  resolver = async (t) => t.src
+  onQueueEnd = null   // async () => boolean — ادامهٔ پیوسته (سورهٔ بعد)
+  #objUrl = null; #pendingSeek = 0; #lastSave = 0; #seq = 0
+
+  constructor() {
+    super()
+    const a = this.audio
+    a.preload = 'metadata'; a.defaultPlaybackRate = this.rate; a.playbackRate = this.rate
+    a.addEventListener('play', () => { this.playing = true; this.emit('state') })
+    a.addEventListener('pause', () => { this.playing = false; this.#save(); this.emit('state') })
+    a.addEventListener('ended', () => this.#ended())
+    a.addEventListener('timeupdate', () => { this.emit('time'); if (Date.now() - this.#lastSave > 5000) { this.#lastSave = Date.now(); this.#save() } })
+    a.addEventListener('durationchange', () => this.emit('time'))
+    a.addEventListener('error', () => { if (a.getAttribute('src')) { this.error = true; this.playing = false; this.emit('state'); toast('پخش نشد؛ اتصال را بررسی کنید', 'warn') } })
+    addEventListener('pagehide', () => this.#save())
+    const r = readJson(RESUME, null)
+    if (r?.track?.src) { this.current = r.track; this.#pendingSeek = r.time || 0 } // بدون بارگیری فایل تا اولین پخش
+    this.#mediaSession()
+    sleep.on('fire', () => { this.pause(); toast('تایمر خواب: پخش متوقف شد') })
+  }
+  get time() { return this.audio.currentTime || this.#pendingSeek || 0 }
+  get duration() { return Number.isFinite(this.audio.duration) ? this.audio.duration : 0 }
+  get index() { return this.queue.findIndex((t) => t.id === this.current?.id) }
+
+  #save() { if (this.current) writeJson(RESUME, { track: this.current, time: this.audio.getAttribute('src') ? this.audio.currentTime : this.#pendingSeek }) }
+
+  async #load(track, { seek = 0, autoplay = true } = {}) {
+    const my = ++this.#seq
+    this.current = track; this.error = false; this.emit('track'); this.emit('state')
+    let url
+    try { url = await this.resolver(track) } catch { url = track.src }
+    if (my !== this.#seq) return
+    if (this.#objUrl && this.#objUrl !== url) { URL.revokeObjectURL(this.#objUrl); this.#objUrl = null }
+    if (url.startsWith('blob:')) this.#objUrl = url
+    const a = this.audio
+    a.src = url
+    if (seek > 0) a.addEventListener('loadedmetadata', () => { a.currentTime = seek }, { once: true })
+    this.#pendingSeek = 0
+    if (autoplay) a.play().catch(() => { this.error = true; this.emit('state'); toast('پخش نشد؛ برای شروع دکمهٔ پخش را لمس کنید', 'warn') })
+    this.#save()
+    if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: track.title, artist: track.subtitle || '' })
+  }
+
+  /** پخش یک تِرَک؛ queue آرایهٔ زنده است (می‌توان بعداً push کرد). */
+  play(track, queue) {
+    if (queue) this.queue = queue
+    else if (!this.queue.some((t) => t.id === track.id)) this.queue = [track]
+    this.played = 0
+    return this.#load(track)
+  }
+  async toggle() {
+    if (!this.current) return
+    if (!this.audio.getAttribute('src')) return this.#load(this.current, { seek: this.#pendingSeek })
+    if (this.audio.paused) this.audio.play().catch(() => { this.error = true; this.emit('state') }); else this.audio.pause()
+  }
+  pause() { this.audio.pause() }
+  seek(t) { if (Number.isFinite(t) && this.audio.getAttribute('src')) this.audio.currentTime = Math.max(0, t) }
+  async #step(d) {
+    if (d === 1 && this.current?.single) { this.audio.pause(); return } // پخش تک‌آیه: بدون ادامه
+    const i = this.index, t = this.queue[i + d]
+    this.played = 0
+    if (i >= 0 && t) return this.#load(t)
+    if (d === 1 && this.onQueueEnd && getContinuous()) { if (await this.onQueueEnd()) return }
+    if (d === 1) this.audio.pause()
+  }
+  next() { return this.#step(1) }
+  prev() { if (this.audio.currentTime > 3) this.audio.currentTime = 0; else return this.#step(-1) }
+  async #ended() {
+    const r = this.repeat, cur = this.current
+    if (r.mode === 'ayah' && !cur?.bism) {
+      this.played++
+      if (r.count === Infinity || this.played < r.count) { this.audio.currentTime = 0; this.audio.play().catch(() => {}); this.emit('state'); return }
+    } else if (r.mode === 'range' && cur?.ayah != null && cur.ayah >= r.to) {
+      const t = this.queue.find((x) => x.ayah === r.from && x.surah === cur.surah)
+      if (t) { if (sleep.shouldStop(cur, t)) return sleep.fire(); this.played = 0; return this.#load(t) }
+    }
+    if (sleep.shouldStop(cur, this.queue[this.index + 1])) return sleep.fire() // «پایان آیه/سوره»
+    return this.#step(1)
+  }
+  stop() {
+    this.#seq++
+    const a = this.audio; a.pause(); a.removeAttribute('src'); a.load()
+    this.current = null; this.queue = []; this.#pendingSeek = 0; this.playing = false
+    removeKey(RESUME); this.emit('track'); this.emit('state')
+  }
+  cycleRate() { return this.setRate(nextRate(this.rate), true) }
+  setRate(r, announce = false) {
+    this.rate = sanitizeRate(r); this.audio.defaultPlaybackRate = this.rate; this.audio.playbackRate = this.rate
+    writeJson('rate', this.rate); this.emit('state'); if (announce) toast(`سرعت پخش ${this.rate.toLocaleString('fa-IR')}×`)
+  }
+  setRepeat(r) { this.repeat = { ...this.repeat, ...r }; this.played = 0; this.emit('state') }
+  #mediaSession() {
+    if (!('mediaSession' in navigator)) return
+    const ms = navigator.mediaSession
+    for (const [k, f] of [['play', () => this.toggle()], ['pause', () => this.toggle()], ['nexttrack', () => this.next()], ['previoustrack', () => this.prev()]]) { try { ms.setActionHandler(k, f) } catch { /* ignore */ } }
+  }
+}
+let continuous = true
+export const getContinuous = () => continuous
+export const setContinuous = (v) => { continuous = !!v }
+export const player = new Player()
