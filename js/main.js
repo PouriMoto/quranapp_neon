@@ -9,6 +9,7 @@ import { initAudio } from './player/quran-audio.js'
 import { initSync } from './sync/service.js'
 import { CONFIG } from './config.js'
 import { initPwa } from './ui/pwa.js'
+import { initDownloadIndicator } from './ui/dl-indicator.js'
 
 applyPrefs()
 const NAV = [['quran', 'قرآن', 'book-open'], ['memorize', 'حفظ', 'brain'], ['treasury', 'گنجینه', 'gem'], ['settings', 'تنظیمات', 'settings']]
@@ -49,4 +50,8 @@ const ready = Promise.all([loadSurahs(), loadFavs()])
 ready.then(() => initSync()).catch((e) => console.error(e))
 runBoot(ready)
 initPwa()
+initDownloadIndicator().catch((e) => console.warn('dl:', e.message))
+// قفل زوم (iOS مقدار user-scalable را نادیده می‌گیرد): اندازهٔ متن را کاربر از «Aa اندازه» عوض می‌کند
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault())
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault() }, { passive: false })
 startRouter(main, headerHook)

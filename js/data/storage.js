@@ -1,7 +1,7 @@
 // مدیریت داده‌های ذخیره‌شده روی دستگاه: گزارش حجم، حذف متن/صوت هر سوره، پاک‌سازی دانلودها و حذف همهٔ داده‌ها.
 import * as idb from '../lib/idb.js'
 import { AYAH_COUNTS } from './surah-static.js'
-import { pauseAllDownloads, forgetDownloads } from './downloads.js'
+import { pauseAllDownloads, forgetDownloads, queueReset } from './downloads.js'
 import { clearFavs } from '../state/favorites.js'
 import { haltSyncForWipe } from '../sync/service.js'
 
@@ -55,7 +55,7 @@ export const deleteSurahAudioAll = (s) => deleteWhere('audio', s)
 
 /** پاک‌سازی دانلودها: متن و صوت. علاقه‌مندی‌ها، یادداشت‌ها و تنظیمات دست‌نخورده می‌مانند. */
 export async function clearDownloads() {
-  pauseAllDownloads()
+  pauseAllDownloads(); await queueReset()
   await idb.clear('text'); await idb.clear('audio')
   forgetDownloads()
 }

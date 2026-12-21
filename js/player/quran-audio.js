@@ -5,6 +5,7 @@ import { getAudioBlob } from '../data/downloads.js'
 import { getPrefs, onPrefs } from '../state/prefs.js'
 import { surahByN } from '../data/surahs.js'
 import { loadEditions } from '../data/editions.js'
+import { sampleItems } from '../data/sample-audio.js'
 import { fa } from '../lib/format.js'
 import { toast } from '../ui/toast.js'
 
@@ -13,6 +14,17 @@ const mkTrack = (s, it, reciter, extra = {}) => ({
   id: `${reciter}|${s}|${it.n}`, src: it.audio, surah: s, ayah: it.n, reciter, count: surahByN(s).count,
   title: `سوره ${surahByN(s).fa} · آیه ${fa(it.n)}`, subtitle: reciterName || 'قاری', ...extra,
 })
+
+/** فهرست صوت سوره: اول نمونهٔ همراه اپ (بدون شبکه)، وگرنه API. هم‌امضا با streamSurah/ensureAyahs. */
+async function audioSource(reciter, s, opts) {
+  const sm = await sampleItems(reciter, s)
+  if (sm) { opts?.onBatch?.(sm, sm.length, true); return { items: sm, total: sm.length, complete: true } }
+  return streamSurah(reciter, s, opts)
+}
+async function ensureAudio(reciter, s, upTo) {
+  const sm = await sampleItems(reciter, s)
+  return sm ?? ensureAyahs(reciter, s, upTo)
+}
 
 player.resolver = async (t) => {
   const blob = t.reciter ? await (t.bism ? getAudioBlob(t.reciter, 1, 1) : getAudioBlob(t.reciter, t.surah, t.ayah)) : null
@@ -40,25 +52,28 @@ export function initAudio() {
 async function bismTrack(s, reciter) {
   if (s === 1 || s === 9) return null
   try {
-    const it = (await ensureAyahs(reciter, 1, 1)).find((x) => x.n === 1)
+    const it = (await ensureAudio(reciter, 1, 1)).find((x) => x.n === 1)
     if (!it?.audio) return null
     return { id: `${reciter}|${s}|bism`, src: it.audio, surah: s, ayah: 0, bism: true, reciter, count: surahByN(s).count, title: `سوره ${surahByN(s).fa} · بسم‌الله`, subtitle: reciterName || 'قاری' }
   } catch { return null }
 }
 
 /** پخش از آیهٔ n سورهٔ s تا پایان سوره (و در صورت تنظیم، سورهٔ بعد). شروع از آیهٔ ۱ = با «بسم‌الله» (به‌جز حمد و توبه). */
-export function playAyah(s, n = 1) {
+let cueSeq = 0
+export function playAyah(s, n = 1, { cue = false } = {}) {
   const reciter = getPrefs().reciter
+  const my = cue ? ++cueSeq : ++cueSeq // هر پخش/آماده‌سازی جدید، آماده‌سازی‌های قدیمیِ در راه را بی‌اثر می‌کند
+  const go = (t, q) => { if (!cue) return player.play(t, q); if (my === cueSeq && !player.playing) player.cue(t, q) }
   const queue = []; let started = false
   const bismP = n === 1 ? bismTrack(s, reciter) : Promise.resolve(null)
   return new Promise((resolve) => {
     const finish = (ok) => { if (!started) { started = true; resolve(ok) } }
-    streamSurah(reciter, s, {
+    audioSource(reciter, s, {
       need: n + 4,
       onBatch: (items) => {
         for (let i = 0; i < items.length; i++) if (items[i].audio && !queue.some((t) => t.ayah === items[i].n)) queue.push(mkTrack(s, items[i], reciter))
         queue.sort((a, b) => a.ayah - b.ayah)
-        if (!started) { const t = queue.find((x) => x.ayah === n); if (t) { started = true; resolve(true); bismP.then((b) => { if (b) { queue.unshift(b); player.play(b, queue) } else player.play(t, queue) }) } }
+        if (!started) { const t = queue.find((x) => x.ayah === n); if (t) { started = true; resolve(true); bismP.then((b) => { if (b) { queue.unshift(b); go(b, queue) } else go(t, queue) }) } }
       },
     }).then(() => { if (!started) { toast('فایل صوتی این آیه در پاسخ API پیدا نشد', 'warn'); finish(false) } })
       .catch((e) => { if (!started) { toast('دریافت صوت ناموفق: ' + (e.message || ''), 'warn'); finish(false) } })
@@ -69,10 +84,18 @@ export function playAyah(s, n = 1) {
 export async function playSingle(s, n) {
   const reciter = getPrefs().reciter
   try {
-    const items = await ensureAyahs(reciter, s, n)
+    const items = await ensureAudio(reciter, s, n)
     const it = items.find((x) => x.n === n)
     if (!it?.audio) { toast('فایل صوتی این آیه در پاسخ API پیدا نشد', 'warn'); return false }
     const t = mkTrack(s, it, reciter, { single: true })
     player.play(t, [t]); return true
   } catch (e) { if (!e.aborted) toast('دریافت صوت ناموفق: ' + (e.message || ''), 'warn'); return false }
+}
+
+/** آماده‌سازی آیه برای پخش (بدون صدا): با لمس آیه در خواننده مینی‌پلیر همان آیه را نشان می‌دهد. اگر پلیر در حال پخش باشد دست نمی‌زند. */
+export function cueAyah(s, n = 1) {
+  const c = player.current
+  if (player.playing) return Promise.resolve(false)
+  if (c && c.surah === s && (c.ayah === n || (n === 1 && c.bism))) return Promise.resolve(true) // همین الان آماده است (و موقعیت حفظ شود)
+  return playAyah(s, n, { cue: true })
 }

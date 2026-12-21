@@ -11,7 +11,7 @@ const jsAll = (d) => fs.readdirSync(path.join(R, d), { withFileTypes: true }).fl
 ok(jsAll('js').every((f) => files.includes(f)) && jsAll('css').every((f) => files.includes(f)), 'همهٔ js/css در پیش‌کش')
 ok(files.includes('index.html') && files.includes('manifest.webmanifest') && !files.some((f) => /^(tests|docs|apps-script)\//.test(f)), 'پوسته هست؛ tests/docs/apps-script نیست')
 const ver = /VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(R, 'js/version.js'), 'utf8'))[1]
-ok(/VERSION = '(.+)'/.exec(sw)[1] === ver && ver === '0.1', 'نسخهٔ sw.js = js/version.js = 0.1')
+ok(/VERSION = '(.+)'/.exec(sw)[1] === ver && ver === '0.2', 'نسخهٔ sw.js = js/version.js = 0.2')
 const man = JSON.parse(fs.readFileSync(path.join(R, 'manifest.webmanifest'), 'utf8'))
 ok(man.icons.every((i) => fs.existsSync(path.join(R, i.src)) && !i.src.startsWith('/')), 'آیکون‌های manifest موجود و نسبی')
 ok([man.start_url, man.scope, man.id, ...man.shortcuts.map((s) => s.url)].every((u) => u.startsWith('./')), 'manifest: همه مسیرها نسبی (سازگار با زیرپوشهٔ GitHub Pages)')
@@ -23,4 +23,5 @@ ok(!/(href|src)="\/[^\/]/.test(idx), 'index.html: بدون href/src مطلق (/�
 const bad = jsAll('js').concat(jsAll('css')).filter((f) => /(?:fetch\(|src=|href=|url\()\s*['"]?\/(?!\/)[a-z]/i.test(fs.readFileSync(path.join(R, f), 'utf8')))
 ok(bad.length === 0, 'js/css: بدون آدرس مطلق به ریشه ' + bad.join(','))
 ok(/segments = \/\\\.github\\\.io\$\/i\.test/.test(fs.readFileSync(path.join(R, '404.html'), 'utf8')), '404.html: تشخیص خودکار زیرپوشه')
+ok(!files.some((f) => /^assets\/audio\//.test(f)), 'نمونه صوت در پیش‌کش SW نیست (با اولین پخش کش می‌شود)')
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

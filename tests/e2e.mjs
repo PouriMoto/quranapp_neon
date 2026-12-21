@@ -54,7 +54,7 @@ async function newPage(opts, mock = {}) {
   const before = m.log.length
   await page.goto(URL0 + '/quran/2'); await page.waitForSelector('.ayah')
   await page.waitForTimeout(800)
-  ok(m.log.slice(before).filter((x) => x.includes('/surah/2/')).length === 0, 'داده‌ها پس از بازکردن دوباره از IndexedDB آمدند (بدون درخواست شبکه)')
+  ok(m.log.slice(before).filter((x) => x.includes('/surah/2/') && !x.includes('abdulbasit')).length === 0, 'متن پس از بازکردن دوباره از IndexedDB آمد (بدون درخواست شبکه؛ فهرست صوتِ آمادهٔ پخش مستثناست)')
   ok(errs.length === 0, 'بدون خطای کنسول (خواننده) ' + errs.join('|'))
   // آخرین موقعیت
   await page.evaluate(() => document.getElementById('a-100').scrollIntoView({ block: 'start' })); await page.waitForTimeout(900)
@@ -87,16 +87,18 @@ async function newPage(opts, mock = {}) {
 {
   const { page, errs } = await newPage()
   await page.goto(URL0 + '/quran/1'); await page.waitForSelector('.ayah')
-  await page.click('#a-3'); ok((await page.locator('.reader-tools .btn').innerText()).includes('پخش از آیه ۳'), 'دکمهٔ پخش: «پخش از آیه ۳»'); await page.click('.reader-tools .btn')
+  await page.click('#a-3'); await page.waitForSelector('.mini-player:not([hidden])'); await page.waitForFunction(() => document.querySelector('.mini-player strong')?.textContent.includes('آیه ۳')); ok(true, 'لمس آیه ۳: مینی‌پلیر همان آیه را آماده نشان می‌دهد'); await page.click('.mini-player__play')
   await page.waitForFunction(() => document.querySelector('.mini-player') && !document.querySelector('.mini-player').hidden, null, { timeout: 8000 })
   ok((await page.locator('.mini-player__info strong').innerText()).includes('آیه ۳'), 'پخش از آیهٔ انتخابی (۳)')
   await page.waitForFunction(() => document.querySelector('.mini-player__info strong').textContent.includes('۴'), null, { timeout: 8000 })
   ok(true, 'ادامهٔ پیوسته به آیهٔ بعد')
   await page.waitForTimeout(200); ok(await page.locator('#a-4.is-playing, #a-5.is-playing').count() === 1, 'هایلایت آیهٔ در حال پخش')
   // سرعت
-  await page.click('.mini-chip:has-text("×")'); await page.click('.sheet .chip:has-text("۱٫۲۵")'); ok((await page.locator('.mini-chip').first().innerText()).includes('۱٫۲۵'), 'تغییر سرعت از برگهٔ سرعت')
+  const hold = async (sel) => { await page.locator(sel).hover(); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up() }
+  await page.click('.mini-chip:has-text("×")'); ok((await page.locator('.mini-chip').first().innerText()).includes('۱٫۲۵'), 'لمس سرعت: یک پله جلو (۱٫۲۵×) بدون برگه'); ok(await page.locator('.sheet').count() === 0, 'برای تغییر سریع برگه باز نمی‌شود')
+  await hold('.mini-chip:has-text("×")'); await page.waitForSelector('.sheet .chip'); await page.click('.sheet .chip:has-text("۰٫۷۵")'); ok((await page.locator('.mini-chip').first().innerText()).includes('۰٫۷۵'), 'نگه‌داشتن سرعت: برگهٔ تنظیم دقیق'); await page.click('.mini-chip:has-text("×")'); await page.click('.mini-chip:has-text("×")'); await page.click('.mini-chip:has-text("×")')
   // تکرار آیه
-  await page.click('.mini-chip[aria-label="تکرار"]'); await page.click('.sheet .chip:has-text("تکرار آیه")'); await page.click('.sheet .chip:has-text("×۲")')
+  await page.click('.mini-chip[aria-label="تکرار"]')
   ok(await page.evaluate(async () => { const { player } = await import('/js/player/player.js'); return player.repeat.mode === 'ayah' && player.repeat.count === 2 }), 'تکرار آیه ×۲')
   await page.keyboard.press('Escape')
   // ناوبری بین بخش‌ها: پلیر ادامه دارد

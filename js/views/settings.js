@@ -1,7 +1,8 @@
 import { h, icon } from '../lib/dom.js'
 import { getPrefs, setPrefs, defaults } from '../state/prefs.js'
 import { loadEditions, fallbackEditions } from '../data/editions.js'
-import { onDownload, requestPersistence } from '../data/downloads.js'
+import { onDownload, requestPersistence, queueAdd, queuePause, queueResume, queueClear, queueState, onQueue, VPN_HINT } from '../data/downloads.js'
+import { AYAH_COUNTS } from '../data/surah-static.js'
 import { usageEstimate, savedReport, deleteSurahText, deleteSurahAudioAll, clearDownloads, wipeEverything, formatBytes } from '../data/storage.js'
 import { surahByN, loadSurahs } from '../data/surahs.js'
 import { RATES, rateLabel } from '../player/rate.js'
@@ -61,7 +62,8 @@ export async function mount(root) {
 
     // ——— داده و دانلودها
     const dataHost = h('div', { class: 'data-host' })
-    const dataSec = sec('داده و دانلودها', dataHost)
+    const qp = queuePanel(); offs.push(qp.destroy)
+    const dataSec = sec('داده و دانلودها', qp.el, dataHost)
 
     // ——— پشتیبان‌گیری
     const chk = (key, label) => { const el = h('input', { type: 'checkbox', checked: true, dataset: { part: key }, onchange: (e) => { parts[key] = e.target.checked; sync() } }); return h('label', { class: 'check' }, el, ' ', label) }
@@ -98,7 +100,7 @@ export async function mount(root) {
     const cloud = syncSection(sec); offs.push(cloud.destroy)
     root.replaceChildren(look, voiceSec, audioSec, dataSec, backupSec, cloud.el, resetSec, about)
 
-    offs.push(onDownload(() => { clearTimeout(dlT); dlT = setTimeout(() => alive && drawData(), 400) }), () => clearTimeout(dlT))
+    offs.push(onDownload((_k, j) => { if (j?.status === 'running') return; clearTimeout(dlT); dlT = setTimeout(() => alive && drawData(), 400) }), () => clearTimeout(dlT)) // پیشرفتِ لحظه‌ای فقط نوار صف را به‌روز می‌کند
     fillEditions(trHost, recHost)
     drawData()
 
@@ -123,6 +125,58 @@ export async function mount(root) {
     function withCurrent(list, key) { const cur = getPrefs()[key]; return list.some(([id]) => id === cur) ? list : [[cur, cur], ...list] }
   }
   let dlT
+
+  // ——— صف دانلود (S18): انتخاب چند سوره، نوار پیشرفت، توقف/ادامه، پیام VPN
+  function queuePanel() {
+    const title = h('h4', null, 'دانلود سوره‌ها'), prog = h('progress', { max: 100, value: 0 }), line = h('p', { class: 'note', dataset: { role: 'dlq-line' } })
+    const row = h('div', { class: 'dlq__row' })
+    const el = h('div', { class: 'dlq', dataset: { role: 'dlq' } }, title, prog, line, row,
+      h('p', { class: 'note' }, 'هر سوره که کامل شد همان لحظه قابل‌پخش آفلاین است. اگر اپ بسته شود یا اینترنت قطع شود، دفعهٔ بعد از همان‌جا (نه از اول) ادامه می‌دهد. روی iPhone دانلود فقط وقتی اپ باز است ادامه دارد.'))
+    let lastKey = ''
+    const draw = (st = queueState()) => {
+      const busy = !!st.list.length
+      prog.hidden = !busy; prog.value = st.pct
+      const cur = st.current ? surahByN(st.current).fa : ''
+      line.textContent = st.error ? `سورهٔ ${surahByN(st.error.s).fa}: ${st.error.msg}${st.error.vpn ? ' — ' + VPN_HINT : ''}`
+        : !busy ? 'صف دانلود خالی است.' : st.paused ? `متوقف شد · ${fa(st.list.length)} سوره در صف` : `در حال دریافت سورهٔ ${cur} · ${fa(st.pct)}٪ · ${fa(st.list.length)} سوره در صف${st.audio ? '' : ' (فقط متن)'}`
+      line.classList.toggle('warn-note', !!st.error)
+      const key = `${busy}|${st.paused}|${!!st.error}` // دکمه‌ها فقط با تغییر حالت ساخته می‌شوند (نه با هر درصد پیشرفت) تا کلیک گم نشود
+      if (key === lastKey) return
+      lastKey = key
+      const btns = [h('button', { type: 'button', class: 'btn' + (busy ? ' secondary' : ''), dataset: { act: 'dl-pick' }, onclick: openPicker }, icon('download', 16), 'انتخاب سوره‌ها')]
+      if (busy && st.error) btns.push(h('button', { type: 'button', class: 'btn', dataset: { act: 'dl-retry' }, onclick: () => queueResume() }, 'تلاش دوباره'))
+      else if (busy && st.paused) btns.push(h('button', { type: 'button', class: 'btn', dataset: { act: 'dl-resume' }, onclick: () => queueResume() }, 'ادامه'))
+      else if (busy) btns.push(h('button', { type: 'button', class: 'btn secondary', dataset: { act: 'dl-pause' }, onclick: () => queuePause() }, 'توقف'))
+      if (busy) btns.push(h('button', { type: 'button', class: 'btn secondary', dataset: { act: 'dl-cancel' }, onclick: async () => { await queueClear(); toast('صف دانلود خالی شد') } }, 'لغو صف'))
+      row.replaceChildren(...btns)
+    }
+    draw(); const off = onQueue(draw)
+    return { el, destroy: off }
+  }
+  async function openPicker() {
+    const rep = await savedReport()
+    const by = new Map(rep.rows.map((r) => [r.s, r])), p = getPrefs()
+    const state = (s) => { const r = by.get(s); if (!r) return ''; const au = r.audio.find((a) => a.edition === p.reciter)?.count ?? 0, tx = r.text.some((t) => t.complete); return tx && au >= AYAH_COUNTS[s - 1] ? '✓ ذخیره‌شده' : (tx || au) ? 'ناقص' : '' }
+    const picked = new Set(); const withAudio = h('input', { type: 'checkbox', checked: true, dataset: { role: 'dl-audio' } })
+    const q = h('input', { type: 'search', placeholder: 'جستجوی سوره…', 'aria-label': 'جستجوی سوره', class: 'field-search' })
+    const list = h('ul', { class: 'dl-pick__list' }), go = h('button', { type: 'button', class: 'btn', dataset: { act: 'dl-add' } })
+    const fold = (t) => String(t).replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').toLowerCase()
+    const drawBtn = () => { go.disabled = !picked.size; go.textContent = picked.size ? `افزودن ${fa(picked.size)} سوره به صف دانلود` : 'سوره‌ای انتخاب نشده' }
+    const drawList = () => {
+      const t = fold(q.value.trim())
+      list.replaceChildren(...Array.from({ length: 114 }, (_, i) => i + 1).filter((s) => !t || fold(surahByN(s).fa).includes(t) || String(s) === t).map((s) => h('li', null, h('label', null,
+        h('input', { type: 'checkbox', checked: picked.has(s), dataset: { s }, onchange: (e) => { e.target.checked ? picked.add(s) : picked.delete(s); drawBtn() } }), ` ${fa(s)}. ${surahByN(s).fa}`, h('small', null, state(s))))))
+    }
+    q.oninput = drawList
+    const all = () => { for (let s = 1; s <= 114; s++) if (state(s) !== '✓ ذخیره‌شده') picked.add(s); drawList(); drawBtn() }
+    let close
+    go.onclick = async () => { const n = await queueAdd([...picked], { audio: withAudio.checked }); close(); toast(n ? `${fa(n)} سوره به صف دانلود افزوده شد` : 'این سوره‌ها از قبل در صف هستند') }
+    const body = h('div', { class: 'sheet__body dl-pick' }, q, list,
+      h('label', { class: 'check' }, withAudio, ' صوت قاری هم ذخیره شود (حجم بیشتر)'),
+      h('div', { class: 'dlq__row' }, h('button', { type: 'button', class: 'btn secondary small', onclick: all }, 'انتخاب همه'), h('button', { type: 'button', class: 'btn secondary small', onclick: () => { picked.clear(); drawList(); drawBtn() } }, 'هیچ‌کدام')),
+      go, h('p', { class: 'note' }, `صوت هر سوره حجم دارد (دانلود همهٔ قرآن صدها مگابایت است). اگر دانلود نشد، ${VPN_HINT}`))
+    drawList(); drawBtn(); close = openSheet('دانلود سوره‌ها', body)
+  }
 
   // ——— داده و دانلودها
   async function drawData() {

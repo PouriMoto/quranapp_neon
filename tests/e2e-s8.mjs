@@ -7,6 +7,7 @@ const U = 'http://localhost:4173'
 let pass = 0, fail = 0
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '✅ ' : '❌ ') + m) }
 const b = await chromium.launch()
+const hold = async (p, sel) => { await p.locator(sel).hover(); await p.mouse.down(); await sleepMs(700); await p.mouse.up() }
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms))
 const poll = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleepMs(80) } return false }
 
@@ -74,7 +75,7 @@ const player = (p) => p.evaluate(async () => { const { player } = await import('
   await p.waitForSelector('.dl-row[data-s="108"]')
   ok((await p.locator('.dl-row[data-s="108"]').innerText()).includes('Abdul Basit Murattal'), 'فهرست دانلود نام قاریِ هر صوت را نشان می‌دهد')
   // پخش با قاری جدید از API (۴۰۰ برای شناسهٔ غلط نباید رخ دهد)
-  await p.goto(U + '/quran/1?ayah=2'); await p.waitForSelector('#a-2.is-selected'); await p.click('.reader-tools .btn')
+  await p.goto(U + '/quran/1?ayah=2'); await p.waitForSelector('#a-2.is-selected'); await p.waitForSelector('.mini-player:not([hidden])'); await p.waitForTimeout(500); await p.click('.mini-player__play')
   ok(await poll(async () => (await player(p)).playing), 'پخش با قاری جدید کار می‌کند')
   ok((await p.locator('.mini-player__info span').innerText()).includes('Alafasy'), 'زیرعنوان پلیر نام قاری جدید را نشان می‌دهد')
   ok(errs.length === 0, 'بدون خطای کنسول (قاری) ' + errs.join('|'))
@@ -106,13 +107,13 @@ const player = (p) => p.evaluate(async () => { const { player } = await import('
 // ═══════ ۴) خواب و سرعت در مینی‌پلیر + لینک به آیهٔ در حال پخش
 {
   const { page: p, errs } = await fresh()
-  await p.goto(U + '/quran/1'); await p.waitForSelector('.ayah'); await p.click('.reader-tools .btn')
+  await p.goto(U + '/quran/1'); await p.waitForSelector('.ayah'); await p.waitForSelector('.mini-player:not([hidden])'); await p.waitForTimeout(500); await p.click('.mini-player__play')
   await p.waitForSelector('.mini-player:not([hidden])')
-  await p.locator('.mini-chip[aria-label^="تایمر"]').click()
+  await hold(p, '.mini-chip[aria-label^="تایمر"]'); await p.waitForSelector('.sheet .chip')
   ok((await p.locator('.sheet .chip').allInnerTexts()).join('|').includes('۱۵ دقیقه') && (await p.locator('.sheet .chip').allInnerTexts()).join('|').includes('پایان سوره'), 'برگهٔ خواب: پیش‌تنظیم‌های زمانی + پایان آیه/سوره')
   await p.locator('.sheet .chip:has-text("۱۵ دقیقه")').click()
   ok(/[۰-۹]+:[۰-۹]{2}/.test(await p.locator('.mini-chip[aria-label^="تایمر"]').innerText()), 'شمارندهٔ معکوس تایمر روی دکمه نمایش داده می‌شود')
-  await p.locator('.mini-chip[aria-label^="تایمر"]').click(); await p.locator('.sheet .chip:has-text("پایان آیهٔ جاری")').click()
+  await hold(p, '.mini-chip[aria-label^="تایمر"]'); await p.locator('.sheet .chip:has-text("پایان آیهٔ جاری")').click()
   ok(await poll(async () => { const s = await player(p); return !s.playing }, 5000), 'خواب «پایان آیه»: پخش پس از پایان آیه متوقف شد')
   const st = await player(p)
   ok(st.surah === 1 && st.ayah < 7, 'و به آیه‌های بعد نرفت (آیهٔ ' + st.ayah + ')')
@@ -128,7 +129,7 @@ const player = (p) => p.evaluate(async () => { const { player } = await import('
 for (const follow of [true, false]) {
   const { page: p, errs } = await fresh({ viewport: { width: 390, height: 640 } }, follow ? null : () => localStorage.setItem('qn.prefs', JSON.stringify({ followPlayback: false })))
   await p.goto(U + '/quran/2?ayah=30'); await p.waitForSelector('#a-30.is-selected'); await p.waitForFunction(() => document.querySelectorAll('.ayah').length === 286, null, { timeout: 10000 })
-  await p.click('.reader-tools .btn')
+  await p.waitForSelector('.mini-player:not([hidden])'); await p.waitForTimeout(500); await p.click('.mini-player__play')
   await poll(async () => (await player(p)).playing)
   await p.evaluate(() => scrollTo(0, 0)); await sleepMs(200)
   const inView = () => p.evaluate(() => { const r = document.querySelector('.ayah.is-playing')?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight })

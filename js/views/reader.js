@@ -10,10 +10,10 @@ import { surahUrl, shareLink, copyText } from '../lib/share.js'
 import { addAyahToMemorize, ayahInPlan } from '../ui/plan-add.js'
 import { ayahCopyText } from '../lib/ayah-text.js'
 import { openAyahShare } from '../ui/ayah-share.js'
-import { playAyah, playSingle } from '../player/quran-audio.js'
+import { playAyah, playSingle, cueAyah } from '../player/quran-audio.js'
 import { player } from '../player/player.js'
-import { goBack, href } from '../app/router.js'
-import { jobOf, onDownload, startDownload, pauseDownload, resumeDownload, surahStatus, requestPersistence } from '../data/downloads.js'
+import { goBack, href, navigate } from '../app/router.js'
+import { jobOf, onDownload, startDownload, pauseDownload, resumeDownload, surahStatus, requestPersistence, errorText } from '../data/downloads.js'
 import { openSheet } from '../ui/sheet.js'
 import { toast } from '../ui/toast.js'
 
@@ -39,16 +39,14 @@ export async function mount(root, { params, query, navType, header }) {
 
   // ——— نوار ابزار زیر سربرگ
   const trToggle = h('button', { type: 'button', class: 'chip', onclick: () => setPrefs({ showTranslation: !getPrefs().showTranslation }) })
-  const playLabel = h('span'), playBtn = h('button', { type: 'button', class: 'btn', onclick: () => playAyah(n, selected || 1) }, icon('play', 18), playLabel)
   const followToggle = h('button', { type: 'button', class: 'chip', onclick: () => setPrefs({ followPlayback: !getPrefs().followPlayback }) })
-  const toolbar = h('div', { class: 'reader-tools' }, playBtn, trToggle, followToggle,
+  const toolbar = h('div', { class: 'reader-tools' }, trToggle, followToggle,
     h('button', { type: 'button', class: 'chip', onclick: openDisplay }, 'Aa اندازه'))
-  const drawPlayLabel = () => { playLabel.textContent = selected ? `پخش از آیه ${fa(selected)}` : 'پخش سوره' }
   const drawTools = () => {
     const on = getPrefs().showTranslation; trToggle.textContent = on ? 'ترجمه: روشن' : 'ترجمه: خاموش'; trToggle.classList.toggle('active', on); root.classList.toggle('no-tr', !on)
     const f = getPrefs().followPlayback; followToggle.textContent = f ? 'دنبال‌کردن پخش: روشن' : 'دنبال‌کردن پخش: خاموش'; followToggle.classList.toggle('active', f); followToggle.setAttribute('aria-pressed', f)
   }
-  drawTools(); drawPlayLabel(); offs.push(onPrefs(drawTools))
+  drawTools(); offs.push(onPrefs(drawTools))
 
   // ——— بدنه
   const status = h('div', { class: 'load-status', hidden: true })
@@ -70,7 +68,6 @@ export async function mount(root, { params, query, navType, header }) {
   const arText = (i) => { let t = cleanText(ar[i]?.text ?? ''); if (i === 0 && n !== 1) t = stripBismillah(t); return t }
   const trText = (i) => faText(tr[i]?.text ?? '')
   function drawAyahBar() {
-    drawPlayLabel()
     if (!selected) { bar.hidden = true; document.body.classList.remove('has-ayahbar'); return }
     bar.hidden = false; document.body.classList.add('has-ayahbar')
     const fav = isAyahFav(n, selected)
@@ -89,9 +86,14 @@ export async function mount(root, { params, query, navType, header }) {
     selected = a
     rows.forEach((r, i) => r.classList.toggle('is-selected', i + 1 === a))
     drawAyahBar()
+    if (a) cueSoon(a)
     history.replaceState(history.state, '', href(`/quran/${n}`) + (a ? `?ayah=${a}` : ''))
     if (scroll && a) rows[a - 1]?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' })
   }
+  // آیهٔ انتخابی در مینی‌پلیر آماده می‌شود (بدون صدا)؛ با «پخش» همان‌جا شروع و ادامهٔ سوره پخش می‌شود
+  let cueTmr
+  const cueSoon = (a) => { clearTimeout(cueTmr); cueTmr = setTimeout(() => { if (alive) cueAyah(n, a).catch(() => {}) }, 250) }
+  offs.push(() => clearTimeout(cueTmr))
   const reduced = () => document.documentElement.dataset.motion === 'reduce'
 
   // ——— آیه‌ها
@@ -151,8 +153,17 @@ export async function mount(root, { params, query, navType, header }) {
     if (r.top >= top && r.bottom <= bottom) return
     row.scrollIntoView({ block: r.height > vh * 0.5 ? 'start' : 'center', behavior: reduced() ? 'auto' : 'smooth' })
   }
-  offs.push(player.on('track', () => applyPlaying(true)))
+  let prevSurah = player.current?.surah
+  offs.push(player.on('track', () => {
+    const t = player.current, was = prevSurah; prevSurah = t?.surah
+    // پخش به سورهٔ بعد رفت و این صفحه سورهٔ در حال پخش را نشان می‌داد → صفحه هم‌زمان به همان سوره می‌رود
+    if (alive && t && t.surah !== n && was === n && getPrefs().followPlayback) { navigate(`/quran/${t.surah}` + (t.ayah > 1 ? `?ayah=${t.ayah}` : ''), { replace: true }); return }
+    if (t && t.surah === n && !t.bism && player.playing && getPrefs().followPlayback) setLast(n, t.ayah)
+    applyPlaying(true)
+  }))
   setTimeout(() => applyPlaying(false), 0)
+  // ورود به سوره: اگر پلیر بیکار است (یا سورهٔ دیگری آماده/متوقف است) این سوره (آیهٔ انتخابی یا ۱) آماده می‌شود
+  if (!player.playing && (!player.current || player.current.surah !== n)) cueSoon(selected || target || 1)
 
   // ——— دعوت به شنیدن (لینک «شنیدن»: ?ayah=N&play=1) — پخش خودکار بدون لمس کاربر ممکن نیست
   const wantPlay = query.play === '1' && qa >= 1 && qa <= s.count
@@ -198,7 +209,7 @@ export async function mount(root, { params, query, navType, header }) {
       const j = jobOf(n); st = await surahStatus(n)
       const running = j?.status === 'running'
       prog.hidden = !j || j.status === 'done'; if (j?.total) prog.value = Math.round(j.done / j.total * 100)
-      info.textContent = running ? `در حال دریافت… ${fa(Math.round(j.done / j.total * 100))}٪` : j?.status === 'error' ? `خطا: ${j.error}` : j?.status === 'paused' ? 'متوقف شد؛ می‌توانید ادامه دهید.' : `متن: ${st.text ? 'ذخیره‌شده' : 'ذخیره نشده'} · صوت: ${fa(st.audio)} از ${fa(st.total)} آیه`
+      info.textContent = running ? `در حال دریافت… ${fa(Math.round(j.done / j.total * 100))}٪` : j?.status === 'error' ? `خطا: ${errorText(j)}` : j?.status === 'paused' ? 'متوقف شد؛ می‌توانید ادامه دهید.' : `متن: ${st.text ? 'ذخیره‌شده' : 'ذخیره نشده'} · صوت: ${fa(st.audio)} از ${fa(st.total)} آیه`
       btn.textContent = running ? 'توقف' : j?.status === 'paused' ? 'ادامه' : j?.status === 'error' ? 'تلاش دوباره' : st.text && st.audio >= st.total ? 'ذخیره‌شده ✓' : 'شروع ذخیره'
       btn.onclick = () => { requestPersistence(); if (running) pauseDownload(n); else if (j?.status === 'paused') resumeDownload(n); else startDownload(n, { audio: audioChk.checked }) }
     }

@@ -3,6 +3,7 @@ import { apiGet, ApiError } from './api.js'
 import { parseSearchPayload, matchAyahs, normQuery, toArabicLetters, needsArabicRetry } from '../lib/search-utils.js'
 import { CONFIG } from '../config.js'
 import * as idb from '../lib/idb.js'
+import { bundledSurah } from './bundle.js'
 
 export const MAX_RESULTS = 500 // سقف نمایش (count واقعی جدا گزارش می‌شود)
 
@@ -30,12 +31,13 @@ export async function searchTranslation(raw, { signal } = {}) {
 /** جستجوی محلی در متن عربی ذخیره‌شده در IndexedDB (هر سوره‌ای که قبلاً خوانده/دانلود شده). */
 export async function searchArabicLocal(raw) {
   const q = normQuery(raw), prefix = CONFIG.ARABIC_EDITION + '|'
-  const rows = (await idb.entries('text')).filter(([k, v]) => typeof k === 'string' && k.startsWith(prefix) && Array.isArray(v?.items))
-  const items = []; let partial = 0
-  for (const [k, rec] of rows.sort((a, b) => Number(a[0].split('|')[1]) - Number(b[0].split('|')[1]))) {
-    const s = Number(k.split('|')[1]); if (!(s >= 1 && s <= 114)) continue
-    if (!rec.complete) partial++
+  const stored = new Map((await idb.entries('text')).filter(([k, v]) => typeof k === 'string' && k.startsWith(prefix) && Array.isArray(v?.items)).map(([k, v]) => [Number(k.split('|')[1]), v]))
+  const items = []; let partial = 0, scanned = 0
+  for (let s = 1; s <= 114; s++) {
+    const rec = stored.get(s) ?? await bundledSurah(CONFIG.ARABIC_EDITION, s) // متن همراه اپ: جستجوی کامل بدون شبکه
+    if (!rec) continue
+    scanned++; if (!rec.complete) partial++
     for (const m of matchAyahs(rec.items, q)) items.push({ s, n: m.n, text: m.text, surahAr: '' })
   }
-  return { mode: 'ar', query: q, usedQuery: q, count: items.length, truncated: items.length > MAX_RESULTS, items: items.slice(0, MAX_RESULTS), scanned: rows.length, partial }
+  return { mode: 'ar', query: q, usedQuery: q, count: items.length, truncated: items.length > MAX_RESULTS, items: items.slice(0, MAX_RESULTS), scanned, partial }
 }

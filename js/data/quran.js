@@ -5,6 +5,7 @@ import { ayahsOf, ayahItem, totalOf } from './normalize.js'
 import { AYAH_COUNTS } from './surah-static.js'
 import { CONFIG } from '../config.js'
 import * as idb from '../lib/idb.js'
+import { bundledSurah } from './bundle.js'
 
 const key = (edition, s) => `${edition}|${s}`
 let caps = null // {offset: true|false|null}
@@ -12,7 +13,8 @@ async function getCaps() { return (caps ??= (await idb.get('meta', 'caps')) ?? {
 async function setCaps(patch) { caps = { ...(await getCaps()), ...patch }; await idb.put('meta', 'caps', caps) }
 
 /** رکورد ذخیره‌شده: {items:[پیشوند پیوستهٔ آیات ۱..k], total, complete}. */
-export const readStored = (edition, s) => idb.get('text', key(edition, s))
+/** اول IndexedDB (دانلودشده/خوانده‌شده)، وگرنه متن همراه اپ (data/text-<edition>.json)، وگرنه null. */
+export const readStored = async (edition, s) => (await idb.get('text', key(edition, s))) ?? (await bundledSurah(edition, s))
 
 async function fetchRange(edition, s, offset, limit, signal) {
   const c = await getCaps()

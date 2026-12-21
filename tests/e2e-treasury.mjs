@@ -61,7 +61,7 @@ await p.selectOption('.sortbox select', 'time')
 // پخش: فقط همان یک آیه
 await p.evaluate(async () => { const { player } = await import('/js/player/player.js'); window.__ev = []; for (const e of ['play','pause','ended','playing','seeked','emptied','loadstart']) player.audio.addEventListener(e, () => window.__ev.push(e + '@' + Math.round(performance.now()))) })
 await cards().first().locator('button[data-act=play]').click()
-await p.waitForFunction(() => document.querySelector('.mini-player') && !document.querySelector('.mini-player').hidden, null, { timeout: 8000 })
+await p.waitForFunction(() => document.querySelector('.mini-player') && !document.querySelector('.mini-player').hidden && /الشرح/.test(document.querySelector('.mini-player strong')?.textContent || ''), null, { timeout: 8000 }) // مینی‌پلیر از قبل (آیهٔ آمادهٔ خواننده) دیده می‌شود؛ منتظر تغییر عنوان
 ok((await p.locator('.mini-player__info strong').innerText()).includes('آیه ۵'), 'پخش صوت از داخل گنجینه با پلیر موجود')
 ok(await cards().first().evaluate((e) => e.classList.contains('open') && e.classList.contains('is-playing')), 'کارتِ در حال پخش باز و هایلایت می‌شود (همان یک آیه نمایش داده می‌شود)')
 await p.waitForFunction(() => window.__ev.some((e) => e.startsWith('ended')), null, { timeout: 8000 })
