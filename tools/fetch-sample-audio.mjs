@@ -48,6 +48,13 @@ try {
     })
     manifest.surahs[s] = items.length; console.log('✓')
   }
+  // صوت «بسم‌الله»: فهرست صوت API سورهٔ حمد معمولاً بسم‌الله ندارد، پس جدا می‌گیریم (آدرس پیش‌فرض تأییدنشده است؛ با --bismillah-url عوضش کنید)
+  const bu = typeof a['bismillah-url'] === 'string' ? a['bismillah-url'] : 'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/001001.mp3'
+  try {
+    const buf = await getWithRetry(bu, { as: 'buf', retries: RT })
+    if (buf.length < 2000 || buf.length > 600000) throw new Error('حجم نامعتبر: ' + buf.length)
+    fs.writeFileSync(path.join(out, 'bismillah.mp3'), buf); manifest.bismillah = 'bismillah.mp3'; console.log('✓ bismillah.mp3')
+  } catch (e) { console.warn(`⚠️ بسم‌الله دریافت نشد (${e.message}). فایل mp3 را دستی در ${path.join(out, 'bismillah.mp3')} بگذارید و "bismillah":"bismillah.mp3" را در manifest.json اضافه کنید، یا --bismillah-url <آدرس> بدهید.`) }
   fs.writeFileSync(mf, JSON.stringify(manifest, null, 1))
   process.exitCode = verify()
   console.log('\nمرحلهٔ بعد: node tools/stamp-sw.mjs  سپس commit/push.')

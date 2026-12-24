@@ -80,7 +80,7 @@ const P = (p) => p.evaluate(async () => { const { player } = await import('/js/p
 // ——— آخرین جایگاه + «ادامه»
 {
   const { ctx, p } = await mk(); await p.goto(U + '/quran/2'); await p.waitForSelector('#a-30', { timeout: 10000 }).catch(() => {})
-  await p.evaluate(() => document.getElementById('a-30')?.scrollIntoView({ block: 'start' })); await p.waitForTimeout(900)
+  await p.waitForTimeout(800); await p.evaluate(() => document.getElementById('a-30')?.scrollIntoView({ block: 'start' })); await p.waitForTimeout(1500)
   const last = await p.evaluate(() => JSON.parse(localStorage.getItem('qn.last') || 'null'))
   ok(last?.s === 2 && last.n >= 20, 'آخرین جایگاه با اسکرول ذخیره شد: آیه ' + last?.n)
   await p.goto(U + '/quran'); await p.waitForSelector('.continue')

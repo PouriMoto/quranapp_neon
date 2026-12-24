@@ -5,7 +5,8 @@ import { getAudioBlob } from '../data/downloads.js'
 import { getPrefs, onPrefs } from '../state/prefs.js'
 import { surahByN } from '../data/surahs.js'
 import { loadEditions } from '../data/editions.js'
-import { sampleItems } from '../data/sample-audio.js'
+import { alignAudioItems } from '../data/audio-align.js'
+import { sampleItems, sampleBismillah } from '../data/sample-audio.js'
 import { fa } from '../lib/format.js'
 import { toast } from '../ui/toast.js'
 
@@ -13,22 +14,34 @@ let reciterName = ''
 const mkTrack = (s, it, reciter, extra = {}) => ({
   id: `${reciter}|${s}|${it.n}`, src: it.audio, surah: s, ayah: it.n, reciter, count: surahByN(s).count,
   title: `سوره ${surahByN(s).fa} · آیه ${fa(it.n)}`, subtitle: reciterName || 'قاری', ...extra,
+  ...(it.audio2 ? { src2: it.audio2 } : {}), ...(it.raw != null ? { raw: it.raw } : {}), ...(it.raw2 ? { raw2: it.raw2 } : {}),
 })
+/** تراز سورهٔ حمد (فقط s=1) با تنظیم و صوت بسم‌الله همراه اپ. */
+async function align(reciter, s, items) {
+  if (s !== 1 || !getPrefs().fatihaAlign) return items
+  return alignAudioItems(1, items, { enabled: true, bismUrl: await sampleBismillah(reciter) })
+}
 
 /** فهرست صوت سوره: اول نمونهٔ همراه اپ (بدون شبکه)، وگرنه API. هم‌امضا با streamSurah/ensureAyahs. */
 async function audioSource(reciter, s, opts) {
   const sm = await sampleItems(reciter, s)
-  if (sm) { opts?.onBatch?.(sm, sm.length, true); return { items: sm, total: sm.length, complete: true } }
-  return streamSurah(reciter, s, opts)
+  if (sm) { const a = await align(reciter, s, sm); opts?.onBatch?.(a, a.length, true); return { items: a, total: a.length, complete: true } }
+  if (s !== 1 || !getPrefs().fatihaAlign) return streamSurah(reciter, s, opts)
+  // حمد: برای تراز به هر ۷ مورد نیاز است
+  const r = await streamSurah(reciter, s, { ...opts, need: Infinity, onBatch: undefined })
+  const a = await align(reciter, s, r.items); opts?.onBatch?.(a, a.length, true); return { ...r, items: a }
 }
 async function ensureAudio(reciter, s, upTo) {
   const sm = await sampleItems(reciter, s)
-  return sm ?? ensureAyahs(reciter, s, upTo)
+  return align(reciter, s, sm ?? await ensureAyahs(reciter, s, s === 1 ? Infinity : upTo))
 }
 
-player.resolver = async (t) => {
-  const blob = t.reciter ? await (t.bism ? getAudioBlob(t.reciter, 1, 1) : getAudioBlob(t.reciter, t.surah, t.ayah)) : null
-  return blob ? URL.createObjectURL(blob) : t.src
+player.resolver = async (t, part = 1) => {
+  const url = part === 2 ? t.src2 : t.src
+  if (t.bism || !t.reciter) return url // بسم‌الله: فایل همراه اپ یا آدرس مستقیم
+  const n = part === 2 ? t.raw2 : (t.raw ?? t.ayah)
+  const blob = n ? await getAudioBlob(t.reciter, t.surah, n) : null
+  return blob ? URL.createObjectURL(blob) : url
 }
 player.onQueueEnd = async () => {
   const s = player.current?.surah
@@ -52,9 +65,11 @@ export function initAudio() {
 async function bismTrack(s, reciter) {
   if (s === 1 || s === 9) return null
   try {
-    const it = (await ensureAudio(reciter, 1, 1)).find((x) => x.n === 1)
-    if (!it?.audio) return null
-    return { id: `${reciter}|${s}|bism`, src: it.audio, surah: s, ayah: 0, bism: true, reciter, count: surahByN(s).count, title: `سوره ${surahByN(s).fa} · بسم‌الله`, subtitle: reciterName || 'قاری' }
+    // صوت API سورهٔ حمد گاه بدون بسم‌الله شمرده می‌شود (مورد ۱ = «الحمد»)؛ پس فقط از فایل همراه اپ، یا (با تراز خاموش) مورد ۱
+    let src = await sampleBismillah(reciter)
+    if (!src && !getPrefs().fatihaAlign) src = (await ensureAudio(reciter, 1, 1)).find((x) => x.n === 1)?.audio || ''
+    if (!src) return null
+    return { id: `${reciter}|${s}|bism`, src, surah: s, ayah: 0, bism: true, reciter, count: surahByN(s).count, title: `سوره ${surahByN(s).fa} · بسم‌الله`, subtitle: reciterName || 'قاری' }
   } catch { return null }
 }
 
@@ -73,7 +88,7 @@ export function playAyah(s, n = 1, { cue = false } = {}) {
       onBatch: (items) => {
         for (let i = 0; i < items.length; i++) if (items[i].audio && !queue.some((t) => t.ayah === items[i].n)) queue.push(mkTrack(s, items[i], reciter))
         queue.sort((a, b) => a.ayah - b.ayah)
-        if (!started) { const t = queue.find((x) => x.ayah === n); if (t) { started = true; resolve(true); bismP.then((b) => { if (b) { queue.unshift(b); go(b, queue) } else go(t, queue) }) } }
+        if (!started) { const t = queue.find((x) => x.ayah === n) || (n === 1 && s === 1 ? queue.find((x) => x.ayah > 1) : null); if (t) { started = true; resolve(true); bismP.then((b) => { if (b) { queue.unshift(b); go(b, queue) } else go(t, queue) }) } }
       },
     }).then(() => { if (!started) { toast('فایل صوتی این آیه در پاسخ API پیدا نشد', 'warn'); finish(false) } })
       .catch((e) => { if (!started) { toast('دریافت صوت ناموفق: ' + (e.message || ''), 'warn'); finish(false) } })

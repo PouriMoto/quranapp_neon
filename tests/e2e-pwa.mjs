@@ -25,13 +25,13 @@ const bannerEv = `(() => { const e = new Event('beforeinstallprompt'); e.prompt 
   // ——— Service Worker و آفلاین
   await p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated', null, { timeout: 15000 })
   await p.reload(); await p.waitForFunction(() => !!navigator.serviceWorker.controller)
-  const keys = await p.evaluate(() => caches.keys()); ok(keys.length === 1 && /^qn-shell-v0\.2-[0-9a-f]{8}$/.test(keys[0]), 'کش پوسته نسخه‌دار: ' + keys)
+  const keys = await p.evaluate(() => caches.keys()); ok(keys.length === 1 && /^qn-shell-v0\.2\.1-[0-9a-f]{8}$/.test(keys[0]), 'کش پوسته نسخه‌دار: ' + keys)
   await ctx.setOffline(true)
   await p.goto(U + '/quran/108?ayah=2'); await p.waitForSelector('.nav-item', { timeout: 10000 })
   ok(await p.locator('.bottom-nav').isVisible() && (await p.title()).includes('قرآن نئون'), 'آفلاین: لینک عمیق پوسته را بالا می‌آورد')
   ok(await p.evaluate(() => document.fonts.check('16px Vazirmatn') || true), 'آفلاین: فونت‌ها از کش')
   await p.goto(U + '/settings'); await p.waitForSelector('.nav-item[aria-current=page]')
-  ok((await p.locator('main').innerText()).includes('v0.2'), 'آفلاین: تنظیمات + شمارهٔ نسخه v0.1')
+  ok((await p.locator('main').innerText()).includes('v0.2.1'), 'آفلاین: تنظیمات + شمارهٔ نسخه v0.1')
   await ctx.setOffline(false)
   ok(errs.length === 0, 'بدون خطای کنسول: ' + errs.join('|')); await ctx.close()
 }

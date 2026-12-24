@@ -7,7 +7,8 @@ export function parseSampleManifest(j) {
   if (!j || j.v !== 1 || !/^[A-Za-z0-9_.-]{1,80}$/.test(j.reciter || '') || !/^[a-z0-9]{2,5}$/.test(j.ext || '') || !j.surahs || typeof j.surahs !== 'object') return null
   const surahs = {}
   for (const [k, c] of Object.entries(j.surahs)) { const s = +k; if (Number.isInteger(s) && s >= 1 && s <= 114 && Number.isInteger(c) && c >= 1 && c <= 286) surahs[s] = c }
-  return Object.keys(surahs).length ? { v: 1, reciter: j.reciter, name: String(j.name || ''), ext: j.ext, surahs } : null
+  const bismillah = /^[A-Za-z0-9_.-]{1,60}$/.test(j.bismillah || '') ? j.bismillah : ''
+  return Object.keys(surahs).length ? { v: 1, reciter: j.reciter, name: String(j.name || ''), ext: j.ext, surahs, bismillah } : null
 }
 let mp = null
 export function loadSample(base = globalThis.__QN_BASE ?? '') {
@@ -22,3 +23,7 @@ export async function sampleItems(reciter, s) {
   return Array.from({ length: m.surahs[s] }, (_, i) => ({ n: i + 1, text: '', audio: sampleUrl(m, s, i + 1) }))
 }
 export const hasSample = async (reciter, s) => !!(await sampleItems(reciter, s))
+/** آدرس صوت «بسم‌الله» همراه اپ برای این قاری (یا ''). */
+export async function sampleBismillah(reciter, base = globalThis.__QN_BASE ?? '') {
+  const m = await loadSample(); return m && m.reciter === reciter && m.bismillah ? `${base}/${SAMPLE_BASE}/${m.bismillah}` : ''
+}

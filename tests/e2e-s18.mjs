@@ -31,11 +31,11 @@ const SAMPLE_RECITER = 'ar.abdulbasitmurattal.hafs'
 {
   const { ctx, p, m } = await mk({ networkDown: true })
   await ctx.route(U + '/data/text-*.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(bundle(r.request().url().includes('quran-simple') ? 'quran-simple' : 'fa.fooladvand', (s, n) => `x${s}:${n}`)) }))
-  await ctx.route(U + '/assets/audio/sample/manifest.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ v: 1, reciter: SAMPLE_RECITER, name: 'عبدالباسط', ext: 'mp3', surahs: { 1: 7, 112: 4 } }) }))
+  await ctx.route(U + '/assets/audio/sample/manifest.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ v: 1, reciter: SAMPLE_RECITER, name: 'عبدالباسط', ext: 'mp3', surahs: { 1: 7, 112: 4 }, bismillah: 'bismillah.mp3' }) }))
   await ctx.route(U + '/assets/audio/sample/**/*.mp3', (r) => r.fulfill({ contentType: 'audio/wav', body: wav }))
   await p.goto(U + '/quran/112'); await p.waitForSelector('.mini-player:not([hidden])', { timeout: 10000 }); await p.waitForTimeout(400)
   let s = await p.evaluate(async () => { const { player } = await import('/js/player/player.js'); return { b: !!player.current?.bism, src: player.current?.src, q: player.queue.map((t) => t.ayah).join() } })
-  ok(s.b && /\/assets\/audio\/sample\/1\/1\.mp3$/.test(s.src) && s.q === '0,1,2,3,4', 'سورهٔ ۱۱۲: بسم‌الله از نمونهٔ سورهٔ ۱ + ۴ آیه، همه محلی')
+  ok(s.b && /\/assets\/audio\/sample\/bismillah\.mp3$/.test(s.src) && s.q === '0,1,2,3,4', 'سورهٔ ۱۱۲: بسم‌الله از bismillah.mp3 + ۴ آیه، همه محلی')
   await p.click('.mini-player__play'); await p.waitForFunction(async () => (await import('/js/player/player.js')).player.playing, null, { timeout: 8000 })
   ok(true, 'پخش بدون API/VPN شروع شد')
   ok(m.log.filter((x) => /ar\.abdulbasit/.test(x)).length === 0, 'هیچ درخواست API صوتی نرفت')

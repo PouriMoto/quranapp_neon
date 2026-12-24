@@ -16,9 +16,9 @@ class Player extends Emitter {
   rate = sanitizeRate(readJson('rate', 1))
   repeat = { mode: 'off', count: 3, from: 1, to: 1 }
   played = 0          // تعداد دفعات پخش‌شدهٔ آیهٔ جاری (برای تکرار)
-  resolver = async (t) => t.src
+  resolver = async (t, part = 1) => (part === 2 ? t.src2 : t.src)
   onQueueEnd = null   // async () => boolean — ادامهٔ پیوسته (سورهٔ بعد)
-  #objUrl = null; #pendingSeek = 0; #lastSave = 0; #seq = 0; #lastPos = 0
+  #objUrl = null; #part2 = false; #pendingSeek = 0; #lastSave = 0; #seq = 0; #lastPos = 0
 
   constructor() {
     super()
@@ -46,6 +46,7 @@ class Player extends Emitter {
     const my = ++this.#seq
     this.current = track; this.error = false; this.emit('track'); this.emit('state')
     let url
+    this.#part2 = false
     try { url = await this.resolver(track) } catch { url = track.src }
     if (my !== this.#seq) return
     if (this.#objUrl && this.#objUrl !== url) { URL.revokeObjectURL(this.#objUrl); this.#objUrl = null }
@@ -67,7 +68,7 @@ class Player extends Emitter {
   }
   /** آماده‌سازی یک تِرَک بدون پخش: مینی‌پلیر آن را نشان می‌دهد و با «پخش» از همین‌جا (و ادامهٔ صف) شروع می‌شود. */
   cue(track, queue) {
-    ++this.#seq
+    ++this.#seq; this.#part2 = false
     const a = this.audio; a.pause(); a.removeAttribute('src'); a.load()
     if (this.#objUrl) { URL.revokeObjectURL(this.#objUrl); this.#objUrl = null }
     this.queue = queue || [track]; this.current = track; this.error = false; this.played = 0; this.#pendingSeek = 0; this.playing = false
@@ -98,8 +99,19 @@ class Player extends Emitter {
   }
   next() { return this.#step(1) }
   prev() { if (this.audio.currentTime > 3) this.audio.currentTime = 0; else return this.#step(-1) }
+  /** آیه‌ای که صوتش دو فایل است (آیهٔ ۷ حمد): بخش دوم را روی همان تِرَک پخش کن، بدون رفتن به آیهٔ بعد. */
+  async #playPart2(cur) {
+    this.#part2 = true; const my = this.#seq
+    let url; try { url = await this.resolver(cur, 2) } catch { url = cur.src2 }
+    if (my !== this.#seq || !url) return false
+    if (this.#objUrl && this.#objUrl !== url) { URL.revokeObjectURL(this.#objUrl); this.#objUrl = null }
+    if (url.startsWith('blob:')) this.#objUrl = url
+    this.audio.src = url; this.audio.play().catch(() => {}); return true
+  }
   async #ended() {
     const r = this.repeat, cur = this.current
+    if (cur?.src2 && !this.#part2 && await this.#playPart2(cur)) return
+    this.#part2 = false
     if (r.mode === 'ayah' && !cur?.bism) {
       this.played++
       if (r.count === Infinity || this.played < r.count) { this.audio.currentTime = 0; this.audio.play().catch(() => {}); this.emit('state'); return }

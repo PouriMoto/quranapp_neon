@@ -11,6 +11,7 @@ const DEFAULTS = {
   reciter: CONFIG.DEFAULT_RECITER,
   rate: 1,
   continuous: true,             // پخش پیوستهٔ سوره و رفتن به سورهٔ بعد
+  fatihaAlign: true,            // تراز صوت سورهٔ حمد با متن (صوت API بدون بسم‌الله شمرده شده)
   followPlayback: true,         // همگام‌سازی اسکرول صفحهٔ قرآن با آیهٔ در حال پخش
   repeat: { mode: 'off', count: 3, from: 1, to: 1 },
   reduceMotion: 'system',       // system | on | off

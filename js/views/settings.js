@@ -57,6 +57,7 @@ export async function mount(root) {
       h('div', { class: 'field' }, h('span', null, 'سرعت پخش'), seg('rate', RATES.map((r) => [r, rateLabel(r)]))),
       toggle('پخش پیوسته (رفتن به سورهٔ بعد)', 'continuous'),
       toggle('دنبال‌کردن آیهٔ در حال پخش (اسکرول خودکار)', 'followPlayback'),
+      toggle('اصلاح تراز صوت سورهٔ حمد با متن (آیهٔ ۱ = بسم‌الله)', 'fatihaAlign'),
       h('button', { type: 'button', class: 'btn secondary small', dataset: { act: 'sleep' }, onclick: openSleepSheet }, icon('timer', 16), 'تایمر خواب: ', sleepLabel),
       h('p', { class: 'note' }, 'تکرار آیه و بازه از داخل پخش‌کنندهٔ پایین صفحه تنظیم می‌شود.'))
 
