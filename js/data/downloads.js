@@ -64,7 +64,7 @@ export function startDownload(s, { audio = true } = {}) {
             if (await lowSpace()) throw new Error('فضای ذخیره‌سازی کم است')
             let blob
             // منبع اصلی، سپس آینه‌ها (برای حمد نه: شمارش آیه‌هایش با فهرست API یکی نیست)
-            const urls = [it.audio, ...(s === 1 ? [] : mirrorUrls(p.reciter, s, it.n))]
+            const urls = [it.audio, ...(s === 1 ? [] : mirrorUrls(p.reciter, s, it.n, { forFetch: true }))]
             for (let t = 0; t < 3 && !blob; t++) {
               for (const u of urls) {
                 try { const r = await fetch(u, { signal: ctl.signal }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); blob = await r.blob(); break }

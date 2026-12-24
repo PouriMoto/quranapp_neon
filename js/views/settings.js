@@ -18,6 +18,7 @@ import { rawFavs, replaceAllFavs } from '../state/favorites.js'
 import { DEFAULT_CATS, getCustomCats, setCustomCats } from '../state/categories.js'
 import { buildBackup, parseBackup, planImport, MAX_BYTES } from '../lib/backup-schema.js'
 import { toast } from '../ui/toast.js'
+import { runDiagnostics } from '../data/diagnose.js'
 import { readJson, writeJson } from '../lib/storage.js'
 import { openSheet } from '../ui/sheet.js'
 import { getMem, getPlan, setMem, setPlan, clearMemory, memoryCount } from '../state/memory.js'
@@ -102,7 +103,14 @@ export async function mount(root) {
     const cloud = syncSection(sec); offs.push(cloud.destroy)
     const advAudio = sec('صوت (پیشرفته)', toggle('اصلاح تراز صوت سورهٔ حمد با متن (آیهٔ ۱ = بسم‌الله)', 'fatihaAlign'))
     const advOpen = readJson('adv.open', false)
-    const adv = h('details', { class: 'adv', dataset: { role: 'advanced' }, open: advOpen, ontoggle: (e) => writeJson('adv.open', e.target.open) }, h('summary', null, 'تنظیمات پیشرفته (پشتیبان‌گیری، همگام‌سازی، بازنشانی)'), advAudio, backupSec, cloud.el, resetSec)
+    const diagOut = h('pre', { class: 'diag', dataset: { role: 'diag' }, dir: 'ltr', hidden: true })
+    const diagBtn = h('button', { type: 'button', class: 'btn secondary', dataset: { act: 'diagnose' }, onclick: async () => {
+      diagBtn.disabled = true; diagOut.hidden = false; diagOut.textContent = ''
+      const lines = []; try { await runDiagnostics((l) => { lines.push(l); diagOut.textContent = lines.join('\n') }, { reciter: getPrefs().reciter }) } finally { diagBtn.disabled = false }
+      try { await navigator.clipboard?.writeText(lines.join('\n')); toast('نتیجه کپی شد؛ همان را بفرستید') } catch { /* کپی دستی */ }
+    } }, 'تشخیص اتصال (پخش و دانلود)')
+    const diagSec = sec('عیب‌یابی', h('p', { class: 'note' }, 'اگر پخش یا دانلود صوت کار نمی‌کند، این را بزنید و نتیجه را بفرستید.'), diagBtn, diagOut)
+    const adv = h('details', { class: 'adv', dataset: { role: 'advanced' }, open: advOpen, ontoggle: (e) => writeJson('adv.open', e.target.open) }, h('summary', null, 'تنظیمات پیشرفته (پشتیبان‌گیری، همگام‌سازی، بازنشانی)'), advAudio, diagSec, backupSec, cloud.el, resetSec)
     root.replaceChildren(voiceSec, look, audioSec, dataSec, adv, about)
 
     offs.push(onDownload((_k, j) => { if (j?.status === 'running') return; clearTimeout(dlT); dlT = setTimeout(() => alive && drawData(), 400) }), () => clearTimeout(dlT)) // پیشرفتِ لحظه‌ای فقط نوار صف را به‌روز می‌کند

@@ -12,7 +12,7 @@ const jsAll = (d) => fs.readdirSync(path.join(R, d), { withFileTypes: true }).fl
 ok(jsAll('js').every((f) => files.includes(f)) && jsAll('css').every((f) => files.includes(f)), 'همهٔ js/css در پیش‌کش')
 ok(files.includes('index.html') && files.includes('manifest.webmanifest') && !files.some((f) => /^(tests|docs|apps-script)\//.test(f)), 'پوسته هست؛ tests/docs/apps-script نیست')
 const ver = /VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(R, 'js/version.js'), 'utf8'))[1]
-ok(/VERSION = '(.+)'/.exec(sw)[1] === ver && ver === '0.2.6', 'نسخهٔ sw.js = js/version.js = 0.2')
+ok(/VERSION = '(.+)'/.exec(sw)[1] === ver && ver === '0.2.8', 'نسخهٔ sw.js = js/version.js = 0.2')
 const man = JSON.parse(fs.readFileSync(path.join(R, 'manifest.webmanifest'), 'utf8'))
 ok(man.icons.every((i) => fs.existsSync(path.join(R, i.src)) && !i.src.startsWith('/')), 'آیکون‌های manifest موجود و نسبی')
 ok([man.start_url, man.scope, man.id, ...man.shortcuts.map((s) => s.url)].every((u) => u.startsWith('./')), 'manifest: همه مسیرها نسبی (سازگار با زیرپوشهٔ GitHub Pages)')

@@ -21,6 +21,6 @@ const globalNo = (s, n) => AYAH_COUNTS.slice(0, s - 1).reduce((a, b) => a + b, 0
 const meta = (r) => RECITERS.find((x) => x.id === baseId(r))
 export const AUDIO_MIRRORS = [
   { id: 'everyayah', name: 'everyayah.com', url: (r, s, n) => meta(r)?.everyayah ? `https://everyayah.com/data/${meta(r).everyayah}/${pad(s)}${pad(n)}.mp3` : null },
-  { id: 'islamic', name: 'islamic.network', url: (r, s, n) => `https://cdn.islamic.network/quran/audio/128/${baseId(r)}/${globalNo(s, n)}.mp3` },
+  { id: 'islamic', name: 'islamic.network', cors: false, /* بدون هدر CORS (probe-net): فقط پخش، نه fetch/دانلود */ url: (r, s, n) => `https://cdn.islamic.network/quran/audio/128/${baseId(r)}/${globalNo(s, n)}.mp3` },
   { id: 'qcom', name: 'verses.quran.com', url: (r, s, n) => meta(r)?.qcom ? `https://verses.quran.com/${meta(r).qcom}/mp3/${pad(s)}${pad(n)}.mp3` : null },
 ]

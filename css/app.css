@@ -281,3 +281,4 @@ body{overflow-x:clip}
 .rec{display:flex;align-items:center;gap:8px;padding:10px 12px;min-height:var(--tap);cursor:pointer;border-bottom:1px solid var(--border)}.rec:last-child{border-bottom:0}
 .rec>span{flex:1}.rec.on{background:var(--surface-2);font-weight:600}.rec.bad{opacity:.6}.tag-bad{padding:1px 8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);font-size:.75rem}
 .adv{margin-top:14px;border-top:1px solid var(--border);padding-top:8px}.adv>summary{cursor:pointer;min-height:var(--tap);display:flex;align-items:center;font-weight:600}
+.diag{margin:8px 0 0;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:.78rem;line-height:1.7;white-space:pre-wrap;word-break:break-all;max-height:50vh;overflow:auto;user-select:text}

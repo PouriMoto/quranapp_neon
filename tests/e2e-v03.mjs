@@ -49,5 +49,16 @@ ok(await p.locator('.nav-item').count() === 4, 'نوار پایین هنوز ۴ 
   ok(await q.evaluate(async () => { const { player } = await import('/js/player/player.js'); return !player.error }), 'پلیر در حالت خطا نیست')
   await c4.close()
 }
+// ——— تشخیص اتصال داخل اپ
+{
+  const c6 = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', serviceWorkers: 'block' }); await installMock(c6, { mirrorsUp: true })
+  const q = await c6.newPage(); await q.goto(U + '/settings'); await q.waitForSelector('[data-act=diagnose]'); await q.click('[data-act=diagnose]')
+  await q.waitForFunction(() => /پایان\./.test(document.querySelector('[data-role=diag]')?.textContent || ''), null, { timeout: 60000 })
+  const t = await q.locator('[data-role=diag]').innerText()
+  ok(/Al Quran Cloud: HTTP 200، 4 آیه/.test(t) && /QuranHub: HTTP 200/.test(t), 'تشخیص: هر دو API سنجیده شد')
+  ok(/everyayah\.com: پخش ✓ · دانلود ✓/.test(t), 'تشخیص: پخش و دانلود منبع صوت جدا گزارش می‌شود')
+  ok(/✗ data\/text-quran-simple\.json → /.test(t), 'تشخیص: فایل‌های منتشرنشده دیده می‌شوند')
+  await c6.close()
+}
 ok(errs.length === 0, 'بدون خطا ' + errs.join('|'))
 console.log(`\n${pass} ✅ ${fail} ❌`); await b.close(); process.exit(fail ? 1 : 0)

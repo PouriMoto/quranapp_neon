@@ -9,8 +9,9 @@ export function setMirrorStatus(j) { status = j && j.v === 1 && j.ok && typeof j
 export async function loadMirrorStatus(base = globalThis.__QN_BASE ?? '') {
   try { const r = await fetch(`${base}/data/mirrors-status.json`); if (r.ok) setMirrorStatus(await r.json()) } catch { /* اختیاری */ }
 }
-/** آدرس‌های جایگزین آیهٔ (s,n) به ترتیب اولویت؛ منبعی که probe آن را خراب دیده حذف می‌شود. */
-export function mirrorUrls(reciter, s, n) {
+/** آدرس‌های جایگزین آیهٔ (s,n) به ترتیب اولویت؛ منبعی که probe آن را خراب دیده حذف می‌شود.
+ *  forFetch: برای دانلود (fetch در مرورگر) منابع بدون CORS کنار گذاشته می‌شوند؛ برای پخش با <audio> لازم نیست. */
+export function mirrorUrls(reciter, s, n, { forFetch = false } = {}) {
   const known = status?.[baseId(reciter)]
-  return MIRRORS.filter((m) => !known || known.includes(m.id)).map((m) => m.url(reciter, s, n)).filter(Boolean)
+  return MIRRORS.filter((m) => (!known || known.includes(m.id)) && !(forFetch && m.cors === false)).map((m) => m.url(reciter, s, n)).filter(Boolean)
 }

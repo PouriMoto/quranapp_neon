@@ -26,4 +26,5 @@ import { probeMirrors } from './probe-mirrors.mjs'
   const thrower = async () => { throw Object.assign(new Error('fetch failed'), { cause: { code: 'ENOTFOUND' } }) }
   ok((await probeMirrors(['ar.alafasy'], thrower)).detail.every((d) => !d.ok && d.why === 'ENOTFOUND' || d.why === 'نگاشت ندارد'), 'خطای شبکه: ok=false با کد')
 }
+ok(!mirrorUrls('ar.alafasy.hafs', 1, 2, { forFetch: true }).some((x) => x.includes('islamic.network')) && mirrorUrls('ar.alafasy.hafs', 1, 2).some((x) => x.includes('islamic.network')), 'islamic.network (بدون CORS): فقط پخش، نه دانلود')
 console.log(`${pass} ✅ ${fail} ❌`); process.exit(fail ? 1 : 0)
