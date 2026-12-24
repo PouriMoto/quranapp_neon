@@ -2,7 +2,7 @@
 // فهرست و نام کش را نزن دستی: node tools/stamp-sw.mjs
 /* STAMP:BEGIN */
 const VERSION = '0.2.6'
-const HASH = '34c77f99'
+const HASH = '0e7eb894'
 const FILES = [
   "assets/icons/apple-touch-icon.png",
   "assets/icons/icon-192.png",
@@ -13,6 +13,11 @@ const FILES = [
   "css/app.css",
   "css/base.css",
   "css/tokens.css",
+  "data/fatiha-align.json",
+  "data/mirrors-status.json",
+  "data/reciters-status.json",
+  "data/text-fa.fooladvand.json",
+  "data/text-quran-simple.json",
   "fonts/amiri-quran-arabic-400-normal.woff2",
   "fonts/scheherazade-new-arabic-400-normal.woff2",
   "fonts/scheherazade-new-arabic-700-normal.woff2",
