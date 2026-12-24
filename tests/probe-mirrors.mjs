@@ -3,7 +3,8 @@
 // برای هر قاری و هر منبع، آیهٔ ۱۱۲:۱ را (۲ کیلوبایت اول) می‌گیرد و فهرست منابع سالم را در data/mirrors-status.json می‌نویسد.
 import fs from 'node:fs'; import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MIRRORS, EVERYAYAH } from '../js/data/audio-mirrors.js'
+import { MIRRORS } from '../js/data/audio-mirrors.js'
+import { RECITERS } from '../js/data/reciters.js'
 import { parseArgs, pool } from '../tools/lib/qapi.mjs'
 
 /** خالص با fetch تزریقی: {ok:{<baseId>:[mirrorId…]}, detail:[{reciter,mirror,ok,why}]} */
@@ -27,7 +28,7 @@ export async function probeMirrors(reciters, fetchFn = fetch, { timeout = 15000 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = parseArgs(process.argv.slice(2)), root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const out = a.out || path.join(root, 'data', 'mirrors-status.json')
-  const reciters = typeof a.reciters === 'string' ? a.reciters.split(',') : Object.keys(EVERYAYAH)
+  const reciters = typeof a.reciters === 'string' ? a.reciters.split(',') : RECITERS.filter((r) => r.everyayah || r.qcom).map((r) => r.id)
   const { ok, detail } = await probeMirrors(reciters)
   for (const d of detail) console.log(`${d.ok ? '✓' : '✗'} ${d.reciter.padEnd(26)} ${d.mirror.padEnd(10)} ${d.ok ? '' : d.why}`)
   const perMirror = Object.fromEntries(MIRRORS.map((m) => [m.id, detail.filter((d) => d.mirror === m.id && d.ok).length]))

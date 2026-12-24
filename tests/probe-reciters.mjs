@@ -5,17 +5,18 @@
 // برای هر قاری: فهرست سورهٔ ۱۱۲ باید ۴ آیه با لینک صوت بدهد و ۲ کیلوبایت اول فایل اولین آیه قابل‌دریافت باشد.
 import fs from 'node:fs'; import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseArgs, DEFAULT_API, getWithRetry, pool, vpnHint } from '../tools/lib/qapi.mjs'
+import { parseArgs, getApi, pool, vpnHint } from '../tools/lib/qapi.mjs'
 import { ayahsOf, ayahItem, listOf } from '../js/data/normalize.js'
-import { arabicName } from '../js/data/reciter-names.js'
+import { canonicalAudioId } from '../js/data/sources.js'
+import { arabicName } from '../js/data/reciters.js'
 
-const a = parseArgs(process.argv.slice(2)), api = a.api || DEFAULT_API
+const a = parseArgs(process.argv.slice(2)), api = a.api
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const out = a.out || path.join(root, 'data', 'reciters-status.json')
 
 export async function probeOne(id, api) {
   try {
-    const j = await getWithRetry(`${api}/surah/112/${id}`, { retries: 2, timeout: 20000 })
+    const j = await getApi(`/surah/112/${id}`, { api, retries: 2, timeout: 20000 })
     const items = ayahsOf(j).map((x, i) => ayahItem(x, i))
     if (items.length !== 4 || items.some((x) => !x.audio)) return { ok: false, why: `فهرست ناقص (${items.length} آیه)` }
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000)
@@ -30,8 +31,8 @@ export async function probeOne(id, api) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const all = listOf(await getWithRetry(`${api}/edition/`, { retries: 3 }))
-    let ids = [...new Set(all.filter((e) => e.format === 'audio' && (!e.language || e.language === 'ar')).map((e) => e.identifier).filter(Boolean))]
+    const all = listOf(await getApi('/edition/', { api, retries: 3 }))
+    let ids = [...new Set(all.filter((e) => e.format === 'audio' && (!e.language || e.language === 'ar')).map((e) => canonicalAudioId(e.identifier)).filter(Boolean))]
     if (a.limit) ids = ids.slice(0, +a.limit)
     console.log(`${ids.length} قاری؛ بررسی…`)
     const status = {}; let bad = 0

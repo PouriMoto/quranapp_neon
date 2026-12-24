@@ -2,20 +2,20 @@
 // نمونه صوت همراه اپ (پخش بدون اینترنت/VPN): assets/audio/sample/<surah>/<ayah>.mp3 + manifest.json
 //   node tools/fetch-sample-audio.mjs                          ← عبدالباسط، سوره‌های ۱ و ۱۱۲
 //   node tools/fetch-sample-audio.mjs --surahs 1,112,113,114 --reciter ar.abdulbasitmurattal.hafs
-//   سرور جایگزین: node tools/fetch-sample-audio.mjs --api https://api.alquran.cloud/v1 --reciter ar.abdulbasitmurattal --as-reciter ar.abdulbasitmurattal.hafs
+//   پیش‌فرض چند منبع با failover است (js/data/sources.js)؛ با --api <پایگاه> فقط همان.
 //   node tools/fetch-sample-audio.mjs --verify
 // گزینه‌ها: --out assets/audio/sample  --api …  --name "عبدالباسط (مرتل)"
 // نکته: سورهٔ ۱ هم «بسم‌الله» آغاز سوره‌ها را آفلاین می‌کند. حجم کل را کم نگه دارید (چند مگابایت).
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'; import path from 'node:path'
-import { parseArgs, DEFAULT_API, getWithRetry, pool, vpnHint } from './lib/qapi.mjs'
+import { parseArgs, getApi, getWithRetry, pool, vpnHint } from './lib/qapi.mjs'
 import { ayahsOf, ayahItem } from '../js/data/normalize.js'
 import { AYAH_COUNTS } from '../js/data/surah-static.js'
 import { parseSampleManifest } from '../js/data/sample-audio.js'
 
 const a = parseArgs(process.argv.slice(2)); const RT = Number.isFinite(+a.retries) && a.retries !== true ? +a.retries : 4
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const out = path.resolve(root, a.out || 'assets/audio/sample'), api = a.api || DEFAULT_API
+const out = path.resolve(root, a.out || 'assets/audio/sample'), api = a.api
 const reciter = a.reciter || 'ar.abdulbasitmurattal.hafs'
 const surahs = String(a.surahs || '1,112').split(',').map(Number).filter((s) => Number.isInteger(s) && s >= 1 && s <= 114)
 const mf = path.join(out, 'manifest.json')
@@ -38,7 +38,7 @@ fs.mkdirSync(out, { recursive: true })
 const manifest = { v: 1, reciter: a['as-reciter'] || reciter, name: a.name || '', ext: 'mp3', surahs: {} }
 try {
   for (const s of surahs) {
-    const j = await getWithRetry(`${api}/surah/${s}/${reciter}`, { retries: RT })
+    const j = await getApi(`/surah/${s}/${reciter}`, { api, retries: RT })
     const items = ayahsOf(j).map((x, i) => ayahItem(x, i))
     if (items.length !== AYAH_COUNTS[s - 1] || items.some((x) => !x.audio)) throw new Error(`سورهٔ ${s}: فهرست صوت ناقص (${items.length} آیه، ${items.filter((x) => x.audio).length} لینک)`)
     fs.mkdirSync(path.join(out, String(s)), { recursive: true })

@@ -1,10 +1,10 @@
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'
-import { arabicName, RECITER_AR } from '../js/data/reciter-names.js'
+import { arabicName, RECITERS, reciterMeta } from '../js/data/reciters.js'
 import { parseStatus, isUnstable } from '../js/data/reciter-status.js'
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '✅ ' : '❌ ') + m) }
 ok(arabicName('ar.alafasy.hafs', 'Alafasy') === 'مشاري راشد العفاسي', 'پسوند روایت نادیده گرفته می‌شود')
 ok(arabicName('ar.unknown.hafs', 'Some Reciter') === 'Some Reciter' && arabicName('ar.unknown') === 'ar.unknown', 'ناشناخته: نام API / شناسه')
-ok(Object.values(RECITER_AR).every((n) => /[\u0600-\u06FF]/.test(n)), 'همهٔ نام‌ها عربی‌اند')
+ok(RECITERS.every((r) => /[\u0600-\u06FF]/.test(r.ar)) && new Set(RECITERS.map((r) => r.id)).size === RECITERS.length && reciterMeta('ar.alafasy.hafs').everyayah === 'Alafasy_128kbps', 'ثبت قاریان: نام‌ها عربی، شناسه‌ها یکتا، متادیتا از پسوند روایت مستقل')
 ok(parseStatus({ v: 2 }) === null && parseStatus(null) === null, 'فایل نامعتبر = null')
 const st = parseStatus({ v: 1, checked: 'x', status: { a: 'ok', b: 'bad', c: 'weird' } })
 ok(isUnstable(st, 'b') && !isUnstable(st, 'a') && !isUnstable(st, 'c') && !isUnstable(null, 'b'), 'فقط bad ناپایدار است')

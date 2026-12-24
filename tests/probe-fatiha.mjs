@@ -4,17 +4,18 @@
 //   node tests/probe-fatiha.mjs --all           → همهٔ قاری‌ها + نوشتن data/fatiha-align.json
 // تشخیص از «متن» آیه‌های فهرست صوتی است: مورد ۱ «بسم‌الله» = هم‌تراز؛ «الحمد…» = جابه‌جا (اپ تصحیح می‌کند).
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'
-import { parseArgs, DEFAULT_API, getWithRetry, pool } from '../tools/lib/qapi.mjs'
+import { parseArgs, getApi, pool } from '../tools/lib/qapi.mjs'
 import { ayahsOf, ayahItem, listOf } from '../js/data/normalize.js'
+import { canonicalAudioId } from '../js/data/sources.js'
 import { detectFatihaShift } from '../js/data/audio-align.js'
-const argv = process.argv.slice(2), a = parseArgs(argv), api = a.api || DEFAULT_API
+const argv = process.argv.slice(2), a = parseArgs(argv), api = a.api
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const one = async (ed) => {
-  const j = await getWithRetry(`${api}/surah/1/${ed}`, { retries: 2 }), items = ayahsOf(j).map((x, i) => ayahItem(x, i))
+  const j = await getApi(`/surah/1/${ed}`, { api, retries: 2 }), items = ayahsOf(j).map((x, i) => ayahItem(x, i))
   return { ed, items, shift: detectFatihaShift(items) }
 }
 if (a.all) {
-  const eds = [...new Set(listOf(await getWithRetry(`${api}/edition/`, { retries: 3 })).filter((e) => e.format === 'audio' && (!e.language || e.language === 'ar')).map((e) => e.identifier))]
+  const eds = [...new Set(listOf(await getApi('/edition/', { api, retries: 3 })).filter((e) => e.format === 'audio' && (!e.language || e.language === 'ar')).map((e) => canonicalAudioId(e.identifier)))]
   const shift = {}, rows = await pool(eds, 4, async (ed) => { try { return await one(ed) } catch (e) { return { ed, err: e.message } } })
   for (const r of rows) {
     if (r.err) { console.log('✗', r.ed, r.err); continue }

@@ -1,5 +1,7 @@
 // کمک‌های مشترک اسکریپت‌های tools (Node ≥ 18). روی کامپیوتر خودتان اجرا شوند؛ اگر API فیلتر است VPN سیستم را روشن کنید.
-export const DEFAULT_API = 'https://api.quranhub.com/v1'
+import dns from 'node:dns'
+import { sourcesFor, pathFor } from '../../js/data/sources.js'
+dns.setDefaultResultOrder('ipv4first') // Node گاهی روی IPv6 ۲۵ ثانیه معطل می‌ماند (ویندوز/ایران)
 export function parseArgs(argv) {
   const o = {}
   for (let i = 0; i < argv.length; i++) {
@@ -27,6 +29,20 @@ export async function getWithRetry(url, { retries = 4, timeout = 25000, as = 'js
     await sleep(800 * 2 ** i)
   }
   throw last
+}
+/** GET از اولین منبعی که جواب بدهد (ترتیب: js/data/sources.js). با --api فقط همان پایگاه و مسیر بدون تبدیل. */
+let lastSrc = ''
+export async function getApi(path, { api, retries = 3, timeout = 25000 } = {}) {
+  if (api) return getWithRetry(api + path, { retries, timeout })
+  let first
+  for (const src of sourcesFor(path)) {
+    try {
+      const j = await getWithRetry(src.base + pathFor(src, path), { retries: Math.min(retries, 2), timeout })
+      if (lastSrc !== src.id) { console.log(`↳ منبع: ${src.name}`); lastSrc = src.id }
+      return j
+    } catch (e) { first ??= e; console.warn(`⚠️  ${src.name}: ${e.cause?.code || e.message} → منبع بعدی`) }
+  }
+  throw first
 }
 /** اجرای تابع روی فهرست با هم‌زمانی محدود؛ ترتیب نتیجه حفظ می‌شود. */
 export async function pool(items, n, fn) {

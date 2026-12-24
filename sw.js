@@ -1,8 +1,8 @@
 // Service Worker پوستهٔ اپ — فقط فایل‌های همین اپ. API و صوت (cross-origin) هرگز اینجا کش نمی‌شوند (صوت در IndexedDB).
 // فهرست و نام کش را نزن دستی: node tools/stamp-sw.mjs
 /* STAMP:BEGIN */
-const VERSION = '0.2.5'
-const HASH = '791e9125'
+const VERSION = '0.2.6'
+const HASH = '34c77f99'
 const FILES = [
   "assets/icons/apple-touch-icon.png",
   "assets/icons/icon-192.png",
@@ -13,8 +13,6 @@ const FILES = [
   "css/app.css",
   "css/base.css",
   "css/tokens.css",
-  "data/text-fa.fooladvand.json",
-  "data/text-quran-simple.json",
   "fonts/amiri-quran-arabic-400-normal.woff2",
   "fonts/scheherazade-new-arabic-400-normal.woff2",
   "fonts/scheherazade-new-arabic-700-normal.woff2",
@@ -24,7 +22,6 @@ const FILES = [
   "js/app/boot.js",
   "js/app/router.js",
   "js/config.js",
-  "js/data/api-fallback.js",
   "js/data/api.js",
   "js/data/audio-align.js",
   "js/data/audio-mirrors.js",
@@ -34,10 +31,11 @@ const FILES = [
   "js/data/normalize.js",
   "js/data/quran.js",
   "js/data/random-ayah.js",
-  "js/data/reciter-names.js",
   "js/data/reciter-status.js",
+  "js/data/reciters.js",
   "js/data/sample-audio.js",
   "js/data/search.js",
+  "js/data/sources.js",
   "js/data/storage.js",
   "js/data/surah-static.js",
   "js/data/surahs.js",

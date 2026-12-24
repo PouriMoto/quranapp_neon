@@ -2,7 +2,8 @@ import { apiGet } from './api.js'
 import { listOf } from './normalize.js'
 import * as idb from '../lib/idb.js'
 import { CONFIG } from '../config.js'
-import { arabicName } from './reciter-names.js'
+import { arabicName } from './reciters.js'
+import { canonicalAudioId } from './sources.js'
 
 let cache = null
 /** فهرست editionها {translations:[{id,name}], reciters:[{id,name}]} — از /edition/ (همان endpoint POC). */
@@ -20,7 +21,7 @@ async function refresh() {
     const translations = uniq(all.filter((e) => e.format === 'text' && e.language === 'fa' && String(e.type).includes('translation'))
       .map((e) => ({ id: e.identifier, name: e.name || e.englishName || e.identifier })))
     const reciters = uniq(all.filter((e) => e.format === 'audio' && (!e.language || e.language === 'ar'))
-      .map((e) => ({ id: e.identifier, name: arabicName(e.identifier, e.englishName || e.name), en: e.englishName || '' })))
+      .map((e) => ({ id: canonicalAudioId(e.identifier), name: arabicName(e.identifier, e.englishName || e.name), en: e.englishName || '' })))
     cache = { translations, reciters, stored: Date.now() }
     if (translations.length || reciters.length) await idb.put('meta', 'editions', cache)
   } catch { /* بدون شبکه: پیش‌فرض‌های داخلی */ }
