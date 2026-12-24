@@ -5,7 +5,7 @@ import { getAudioBlob } from '../data/downloads.js'
 import { getPrefs, onPrefs } from '../state/prefs.js'
 import { surahByN } from '../data/surahs.js'
 import { loadEditions } from '../data/editions.js'
-import { alignAudioItems } from '../data/audio-align.js'
+import { alignAudioItems, decideShift, loadFatihaOverrides } from '../data/audio-align.js'
 import { sampleItems, sampleBismillah } from '../data/sample-audio.js'
 import { mirrorUrls, loadMirrorStatus } from '../data/audio-mirrors.js'
 import { fa } from '../lib/format.js'
@@ -18,9 +18,13 @@ const mkTrack = (s, it, reciter, extra = {}) => ({
   ...(it.audio2 ? { src2: it.audio2 } : {}), ...(it.raw != null ? { raw: it.raw } : {}), ...(it.raw2 ? { raw2: it.raw2 } : {}),
 })
 /** تراز سورهٔ حمد (فقط s=1) با تنظیم و صوت بسم‌الله همراه اپ. */
+const fatihaInfo = new Map() // reciter → {shift, bism} (bism: صوت بسم‌الله خود قاری وقتی edition هم‌تراز است)
 async function align(reciter, s, items) {
-  if (s !== 1 || !getPrefs().fatihaAlign) return items
-  return alignAudioItems(1, items, { enabled: true, bismUrl: (await sampleBismillah(reciter)) || mirrorUrls(reciter, 1, 1)[0] || '' })
+  if (s !== 1) return items
+  const shift = decideShift(reciter, items)
+  fatihaInfo.set(reciter, { shift, bism: shift ? '' : (items.find((x) => x.n === 1)?.audio || '') })
+  if (!getPrefs().fatihaAlign || !shift) return items // خاموش، یا edition خودش هم‌تراز است: دست نمی‌زنیم
+  return alignAudioItems(1, items, { enabled: true, shift, bismUrl: (await sampleBismillah(reciter)) || mirrorUrls(reciter, 1, 1)[0] || '' })
 }
 
 /** فهرست صوت سوره: اول نمونهٔ همراه اپ (بدون شبکه)، وگرنه API. هم‌امضا با streamSurah/ensureAyahs. */
@@ -52,7 +56,7 @@ player.onQueueEnd = async () => {
 }
 const refreshReciterName = () => loadEditions().then((e) => { reciterName = e.reciters?.find((r) => r.id === getPrefs().reciter)?.name || reciterName }).catch(() => {})
 export function initAudio() {
-  loadMirrorStatus()
+  loadMirrorStatus(); loadFatihaOverrides()
   const apply = (_p, patch) => {
     const p = getPrefs(); setContinuous(p.continuous)
     if (!patch || 'repeat' in patch) player.setRepeat({ ...p.repeat, count: p.repeat.count || Infinity })
@@ -69,7 +73,9 @@ async function bismTrack(s, reciter) {
   if (s === 1 || s === 9) return null
   try {
     // صوت API سورهٔ حمد گاه بدون بسم‌الله شمرده می‌شود (مورد ۱ = «الحمد»)؛ پس فقط از فایل همراه اپ، یا (با تراز خاموش) مورد ۱
-    let src = (await sampleBismillah(reciter)) || mirrorUrls(reciter, 1, 1)[0] || ''
+    let src = await sampleBismillah(reciter)
+    if (!src) { await ensureAudio(reciter, 1, 1).catch(() => []); src = fatihaInfo.get(reciter)?.bism || '' } // edition هم‌تراز: مورد ۱ حمد همان بسم‌الله است
+    if (!src && getPrefs().fatihaAlign) src = mirrorUrls(reciter, 1, 1)[0] || ''
     if (!src && !getPrefs().fatihaAlign) src = (await ensureAudio(reciter, 1, 1)).find((x) => x.n === 1)?.audio || ''
     if (!src) return null
     return { id: `${reciter}|${s}|bism`, src, surah: s, ayah: 0, bism: true, reciter, count: surahByN(s).count, title: `سوره ${surahByN(s).fa} · بسم‌الله`, subtitle: reciterName || 'قاری' }

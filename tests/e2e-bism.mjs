@@ -29,4 +29,14 @@ await play(9, 0); r = await st(); ok(!r.cur.bism && r.cur.a === 1, 'سورهٔ �
 await play(108, 1); r = await st(); ok(r.cur.bism, 'شروع صریح از آیهٔ ۱ هم با بسم‌الله')
 await p.evaluate(async () => { const { player } = await import('/js/player/player.js'); player.setRepeat({ mode: 'ayah', count: 3 }) })
 ok(errs.length === 0, 'بدون خطا: ' + errs.join('|'))
+// ——— قاری هم‌تراز (العفاسی در mock): جابه‌جایی نمی‌خورد و بسم‌الله از مورد ۱ خودش می‌آید
+{
+  const AL = 'ar.alafasy.hafs'
+  await p.evaluate((r) => localStorage.setItem('qn.prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('qn.prefs') || '{}'), reciter: r })), AL); await p.reload(); await p.waitForSelector('.ayah')
+  const q = await p.evaluate(async (r) => { const { playAyah } = await import('/js/player/quran-audio.js'); const { player } = await import('/js/player/player.js'); await playAyah(1, 1); await new Promise((x) => setTimeout(x, 400)); return player.queue.map((t) => [t.ayah, t.src.split('/').pop(), t.src2 ? 1 : 0]) }, AL)
+  ok(q.length === 7 && q[0][0] === 1 && q[0][1] === '1.wav' && q[1][1] === '2.wav' && q.every((x) => !x[2]), 'قاری هم‌تراز: آیهٔ k = مورد k (بدون جابه‌جایی و بدون بخش دوم)')
+  await p.evaluate(async () => { const { playAyah } = await import('/js/player/quran-audio.js'); await playAyah(112, 1) })
+  const b2 = await p.evaluate(async () => { const { player } = await import('/js/player/player.js'); await new Promise((x) => setTimeout(x, 400)); return player.queue.slice(0, 2).map((t) => [t.ayah, t.bism ? 1 : 0, t.src.split('/').slice(-2).join('/')]) })
+  ok(b2[0][1] === 1 && /ar\.alafasy\.hafs\/1\.wav$/.test(b2[0][2]), 'بسم‌الله قاری هم‌تراز = مورد ۱ حمد خودش (' + b2[0][2] + ')')
+}
 console.log(`\n${pass} ✅  ${fail} ❌`); await b.close(); process.exit(fail ? 1 : 0)

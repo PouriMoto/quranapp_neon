@@ -45,6 +45,10 @@ export function installMock(ctx, opts = {}) {
         if (!KNOWN.has(ed)) return json({ code: 400, status: 'Error', data: 'Something went wrong: Edition not found' }, 400)
         if (o.failSurah === s) return json({ code: 500 }, 500)
         const all = Array.from({ length: AYAH_COUNTS[s - 1] }, (_, i) => ({ number: globalNo(s, i + 1), numberInSurah: i + 1, text: ed === 'quran-simple' ? (i === 0 && s === 1 ? '\uFEFF' : '') + (i === 0 && s !== 1 ? 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ' : '') + `آیه ${i + 1} از ${s}` : ed.startsWith('fa.') ? `ترجمه ${s}:${i + 1} كه` : '', ...(ed.startsWith('ar.') ? { audio: `https://cdn.mock/${ed}/${globalNo(s, i + 1)}.wav` } : {}) }))
+        if (s === 1 && ed.startsWith('ar.') && o.fatihaTexts !== false) { // مثل API واقعی (فرضیه): عبدالباسط بدون بسم‌الله شمرده می‌شود، العفاسی هم‌تراز متن
+          const T = ed.startsWith('ar.alafasy') ? ['بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', 'ٱلْحَمْدُ لِلَّهِ', 'ٱلرَّحْمَٰنِ', 'مَٰلِكِ', 'إِيَّاكَ', 'ٱهْدِنَا', 'صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ'] : ['ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ', 'ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', 'مَٰلِكِ يَوْمِ ٱلدِّينِ', 'إِيَّاكَ نَعْبُدُ', 'ٱهْدِنَا ٱلصِّرَٰطَ', 'صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ', 'غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ']
+          all.forEach((x, i) => { x.text = T[i] ?? '' })
+        }
         let ay = all
         if (o.supportsOffset && u.searchParams.has('limit')) { const off = +u.searchParams.get('offset') || 0; ay = all.slice(off, off + +u.searchParams.get('limit')) }
         return json({ code: 200, data: { number: s, name: `سورة ${s}`, numberOfAyahs: all.length, ayahs: ay } })
