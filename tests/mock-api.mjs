@@ -1,6 +1,6 @@
 // Mock با ساختار حدسی شبیه alquran.cloud — فقط برای تست؛ ساختار واقعی QuranHub هنوز تأیید نشده (docs/api-contract.md).
 import { AYAH_COUNTS } from '../js/data/surah-static.js'
-const wav = (() => { const sr = 8000, n = sr * 0.6, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); return b })()
+export const wav = (() => { const sr = 8000, n = sr * 0.6, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); return b })()
 const KNOWN = new Set(['quran-simple', 'fa.fooladvand', 'fa.makarem', 'ar.abdulbasitmurattal.hafs', 'ar.alafasy.hafs'])
 const globalNo = (s, n) => AYAH_COUNTS.slice(0, s - 1).reduce((a, b) => a + b, 0) + n
 export function installMock(ctx, opts = {}) {
@@ -8,9 +8,14 @@ export function installMock(ctx, opts = {}) {
   const o = { supportsOffset: true, failSurah: null, searchFail: null, searchDelay: 0, networkDown: false, ...opts }
   return Promise.all([
     opts.advClosed ? null : ctx.addInitScript(() => { try { localStorage.setItem('qn.adv.open', 'true') } catch {} }), // بخش «پیشرفتهٔ» تنظیمات در تست‌ها باز باشد
-    ctx.route('https://api.quranhub.com/**', async (route) => {
-      if (o.networkDown) return route.abort('internetdisconnected')
-      const u = new URL(route.request().url()); const p = u.pathname.replace('/v1', ''); log.push(p + u.search)
+    ctx.route('https://api.quranhub.com/**', (route) => serve(route, false)),
+    ctx.route('https://api.alquran.cloud/**', (route) => serve(route, true)),
+    ctx.route(/^https:\/\/(cdn\.islamic\.network|everyayah\.com|verses\.quran\.com)\//, (r) => { log.push('MIRROR:' + r.request().url()); return o.mirrorsUp ? r.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav }) : r.abort('internetdisconnected') }),
+    ctx.route('https://cdn.mock/**', (r) => r.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav })),
+  ]).then(() => ({ log, opts: o }))
+  async function serve(route, fb) {
+      if (o.networkDown || (fb ? !o.fallbackUp : o.primaryDown)) return route.abort('internetdisconnected')
+      const u = new URL(route.request().url()); let p = u.pathname.replace('/v1', ''); if (fb) { log.push('FB:' + p); p = p.replace(/^(\/surah\/\d+\/ar\.[a-z0-9]+)$/, '$1.hafs') } else log.push(p + u.search)
       const json = (d, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(d) })
       if (p === '/surah/' || p === '/surah') return json({ code: 200, data: AYAH_COUNTS.map((c, i) => ({ number: i + 1, name: `سورة ${i + 1}`, englishName: `Surah ${i + 1}`, numberOfAyahs: c, revelationType: i % 5 ? 'Meccan' : 'Medinan' })) })
       if (p === '/edition/') return json({ code: 200, data: [
@@ -45,7 +50,5 @@ export function installMock(ctx, opts = {}) {
         return json({ code: 200, data: { number: s, name: `سورة ${s}`, numberOfAyahs: all.length, ayahs: ay } })
       }
       return json({ code: 404 }, 404)
-    }),
-    ctx.route('https://cdn.mock/**', (r) => r.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav })),
-  ]).then(() => ({ log, opts: o }))
+  }
 }

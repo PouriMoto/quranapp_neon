@@ -2,6 +2,7 @@
 // نمونه صوت همراه اپ (پخش بدون اینترنت/VPN): assets/audio/sample/<surah>/<ayah>.mp3 + manifest.json
 //   node tools/fetch-sample-audio.mjs                          ← عبدالباسط، سوره‌های ۱ و ۱۱۲
 //   node tools/fetch-sample-audio.mjs --surahs 1,112,113,114 --reciter ar.abdulbasitmurattal.hafs
+//   سرور جایگزین: node tools/fetch-sample-audio.mjs --api https://api.alquran.cloud/v1 --reciter ar.abdulbasitmurattal --as-reciter ar.abdulbasitmurattal.hafs
 //   node tools/fetch-sample-audio.mjs --verify
 // گزینه‌ها: --out assets/audio/sample  --api …  --name "عبدالباسط (مرتل)"
 // نکته: سورهٔ ۱ هم «بسم‌الله» آغاز سوره‌ها را آفلاین می‌کند. حجم کل را کم نگه دارید (چند مگابایت).
@@ -34,7 +35,7 @@ if (a.verify) process.exit(verify())
 if (!surahs.length) { console.error('--surahs نامعتبر'); process.exit(2) }
 if (!/^[A-Za-z0-9_.-]{1,80}$/.test(reciter)) { console.error('شناسهٔ قاری نامعتبر'); process.exit(2) }
 fs.mkdirSync(out, { recursive: true })
-const manifest = { v: 1, reciter, name: a.name || '', ext: 'mp3', surahs: {} }
+const manifest = { v: 1, reciter: a['as-reciter'] || reciter, name: a.name || '', ext: 'mp3', surahs: {} }
 try {
   for (const s of surahs) {
     const j = await getWithRetry(`${api}/surah/${s}/${reciter}`, { retries: RT })

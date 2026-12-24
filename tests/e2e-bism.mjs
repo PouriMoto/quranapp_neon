@@ -1,14 +1,14 @@
 // بسم‌الله آغاز سوره در پخش (صوت آیهٔ ۱ حمد). نیازمند: node tests/serve.mjs . 4173
 import { createRequire } from 'node:module'
 const { chromium } = createRequire('/home/claude/.npm-global/lib/node_modules/')('playwright')
-import { installMock } from './mock-api.mjs'
+import { installMock, wav } from './mock-api.mjs'
 const U = 'http://localhost:4173'
 let pass = 0, fail = 0
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '✅ ' : '❌ ') + m) }
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', serviceWorkers: 'block' }); await installMock(ctx)
 const SR = 'ar.abdulbasitmurattal.hafs'
 await ctx.route(U + '/assets/audio/sample/manifest.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ v: 1, reciter: SR, name: 'x', ext: 'mp3', surahs: { 112: 4 }, bismillah: 'bismillah.mp3' }) }))
-await ctx.route(U + '/assets/audio/sample/**/*.mp3', (r) => r.fulfill({ contentType: 'audio/wav', body: Buffer.alloc(100) }))
+await ctx.route(U + '/assets/audio/sample/**/*.mp3', (r) => r.fulfill({ contentType: 'audio/wav', body: wav }))
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (c) => c.type() === 'error' && !/Failed to load resource|media|play\(\)/i.test(c.text()) && errs.push(c.text()))
 const st = () => p.evaluate(async () => { const { player } = await import('/js/player/player.js'); return { cur: player.current && { s: player.current.surah, a: player.current.ayah, bism: !!player.current.bism, src: player.current.src }, q: player.queue.map((t) => t.surah + ':' + t.ayah) } })
 const play = async (s, sel) => { await p.goto(`${U}/quran/${s}` + (sel ? `?ayah=${sel}` : '')); await p.waitForSelector('.ayah'); await p.waitForSelector('.mini-player:not([hidden])'); await p.waitForTimeout(500); await p.click('.mini-player__play'); await p.waitForSelector('.mini-player', { timeout: 8000 }); await p.waitForTimeout(400) }

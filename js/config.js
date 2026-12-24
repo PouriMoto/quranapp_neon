@@ -2,6 +2,7 @@
 const meta = document.querySelector('meta[name="app-base"]')
 export const CONFIG = {
   API_BASE: 'https://api.quranhub.com/v1',
+  API_FALLBACKS: ['https://api.alquran.cloud/v1'], // جایگزین‌ها به‌ترتیب (همان ساختار پاسخ)
   BASE_PATH: typeof window.__QN_BASE === 'string' ? window.__QN_BASE : (meta?.content || '').replace(/\/$/, ''), // مثلاً '/quran-neon' روی GitHub Pages پروژه‌ای
   ARABIC_EDITION: 'quran-simple',
   DEFAULT_TRANSLATION: 'fa.fooladvand',

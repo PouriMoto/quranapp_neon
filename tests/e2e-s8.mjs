@@ -13,7 +13,7 @@ const poll = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() 
 
 async function fresh(opts = {}, init) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', colorScheme: 'light', ...opts })
-  await installMock(ctx)
+  await installMock(ctx, { mirrorsUp: true })
   if (init) await ctx.addInitScript(init)
   const page = await ctx.newPage(); const errs = []
   page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (c) => c.type() === 'error' && !/Failed to load resource/.test(c.text()) && errs.push(c.text()))

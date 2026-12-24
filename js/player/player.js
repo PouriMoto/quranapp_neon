@@ -17,8 +17,9 @@ class Player extends Emitter {
   repeat = { mode: 'off', count: 3, from: 1, to: 1 }
   played = 0          // تعداد دفعات پخش‌شدهٔ آیهٔ جاری (برای تکرار)
   resolver = async (t, part = 1) => (part === 2 ? t.src2 : t.src)
+  altResolver = () => [] // آدرس‌های جایگزین یک تِرَک (منابع آینه)؛ quran-audio.js مقدار می‌دهد
   onQueueEnd = null   // async () => boolean — ادامهٔ پیوسته (سورهٔ بعد)
-  #objUrl = null; #part2 = false; #pendingSeek = 0; #lastSave = 0; #seq = 0; #lastPos = 0
+  #objUrl = null; #part2 = false; #cands = []; #ci = 0; #foAt = 0; #slowT = 0; #stallT = 0; #pendingSeek = 0; #lastSave = 0; #seq = 0; #lastPos = 0
 
   constructor() {
     super()
@@ -29,7 +30,8 @@ class Player extends Emitter {
     a.addEventListener('ended', () => this.#ended())
     a.addEventListener('timeupdate', () => { this.emit('time'); this.#msPos(); if (Date.now() - this.#lastSave > 5000) { this.#lastSave = Date.now(); this.#save() } })
     a.addEventListener('durationchange', () => this.emit('time'))
-    a.addEventListener('error', () => { if (a.getAttribute('src')) { this.error = true; this.playing = false; this.emit('state'); toast('پخش نشد؛ اتصال را بررسی کنید', 'warn') } })
+    a.addEventListener('loadeddata', () => this.#clearWatch()); a.addEventListener('playing', () => this.#clearWatch())
+    a.addEventListener('error', () => { if (!a.getAttribute('src') || Date.now() - this.#foAt < 400) return; if (this.#failover(this.#seq)) return; if (this.current?.bism) { this.#clearWatch(); this.#step(1); return } this.error = true; this.playing = false; this.emit('state'); toast('پخش نشد؛ اتصال را بررسی کنید', 'warn') })
     addEventListener('pagehide', () => this.#save())
     const r = readJson(RESUME, null)
     if (r?.track?.src) { this.current = r.track; this.#pendingSeek = r.time || 0 } // بدون بارگیری فایل تا اولین پخش
@@ -51,13 +53,31 @@ class Player extends Emitter {
     if (my !== this.#seq) return
     if (this.#objUrl && this.#objUrl !== url) { URL.revokeObjectURL(this.#objUrl); this.#objUrl = null }
     if (url.startsWith('blob:')) this.#objUrl = url
+    this.#cands = [url]; this.#ci = 0; this.#clearWatch()
+    if (!url.startsWith('blob:')) { try { this.#cands.push(...(this.altResolver(track) || []).filter((u) => u && u !== url)) } catch { /* بدون جایگزین */ } }
     const a = this.audio
     a.src = url
     if (seek > 0) a.addEventListener('loadedmetadata', () => { a.currentTime = seek }, { once: true })
     this.#pendingSeek = 0
-    if (autoplay) a.play().catch(() => { this.error = true; this.emit('state'); toast('پخش نشد؛ برای شروع دکمهٔ پخش را لمس کنید', 'warn') })
+    if (autoplay && !url.startsWith('blob:')) this.#watch(my)
+    if (autoplay) a.play().catch(() => { if (my !== this.#seq || Date.now() - this.#foAt < 400 || this.#failover(my)) return; this.error = true; this.emit('state'); toast('پخش نشد؛ برای شروع دکمهٔ پخش را لمس کنید', 'warn') })
     this.#save()
     this.#meta(track)
+  }
+  #clearWatch() { clearTimeout(this.#slowT); clearTimeout(this.#stallT) }
+  /** بارگیری کند: بعد از ۵ ثانیه پیام «کمی صبر کنید»؛ بعد از ۱۴ ثانیه (اگر منبع جایگزین هست) رفتن به آن. */
+  #watch(my) {
+    this.#clearWatch()
+    this.#slowT = setTimeout(() => { if (my === this.#seq && this.audio.readyState < 2) toast('اتصال کند است؛ لطفاً کمی صبر کنید…') }, 5000)
+    this.#stallT = setTimeout(() => { if (my === this.#seq && this.audio.readyState < 2) this.#failover(my) }, 14000)
+  }
+  #failover(my) {
+    if (my !== this.#seq || this.#part2 || this.#ci + 1 >= this.#cands.length) return false
+    this.#clearWatch(); const a = this.audio, t = a.currentTime || 0
+    this.#foAt = Date.now(); this.#ci++; if (!this.current?.bism) toast('منبع صوت پاسخ نداد؛ منبع جایگزین امتحان می‌شود. کمی صبر کنید…', 'warn')
+    a.src = this.#cands[this.#ci]
+    if (t > 1) a.addEventListener('loadedmetadata', () => { a.currentTime = t }, { once: true })
+    a.play().catch(() => {}); this.#watch(my); return true
   }
   #meta(track) {
     if (!('mediaSession' in navigator) || !track) return
@@ -110,7 +130,7 @@ class Player extends Emitter {
   }
   async #ended() {
     const r = this.repeat, cur = this.current
-    if (cur?.src2 && !this.#part2 && await this.#playPart2(cur)) return
+    if (cur?.src2 && !this.#part2 && this.#ci === 0 && await this.#playPart2(cur)) return
     this.#part2 = false
     if (r.mode === 'ayah' && !cur?.bism) {
       this.played++

@@ -7,6 +7,7 @@ import { surahByN } from '../data/surahs.js'
 import { loadEditions } from '../data/editions.js'
 import { alignAudioItems } from '../data/audio-align.js'
 import { sampleItems, sampleBismillah } from '../data/sample-audio.js'
+import { mirrorUrls, loadMirrorStatus } from '../data/audio-mirrors.js'
 import { fa } from '../lib/format.js'
 import { toast } from '../ui/toast.js'
 
@@ -19,7 +20,7 @@ const mkTrack = (s, it, reciter, extra = {}) => ({
 /** تراز سورهٔ حمد (فقط s=1) با تنظیم و صوت بسم‌الله همراه اپ. */
 async function align(reciter, s, items) {
   if (s !== 1 || !getPrefs().fatihaAlign) return items
-  return alignAudioItems(1, items, { enabled: true, bismUrl: await sampleBismillah(reciter) })
+  return alignAudioItems(1, items, { enabled: true, bismUrl: (await sampleBismillah(reciter)) || mirrorUrls(reciter, 1, 1)[0] || '' })
 }
 
 /** فهرست صوت سوره: اول نمونهٔ همراه اپ (بدون شبکه)، وگرنه API. هم‌امضا با streamSurah/ensureAyahs. */
@@ -43,6 +44,7 @@ player.resolver = async (t, part = 1) => {
   const blob = n ? await getAudioBlob(t.reciter, t.surah, n) : null
   return blob ? URL.createObjectURL(blob) : url
 }
+player.altResolver = (t) => (t.reciter ? (t.bism ? mirrorUrls(t.reciter, 1, 1) : mirrorUrls(t.reciter, t.surah, t.ayah)) : [])
 player.onQueueEnd = async () => {
   const s = player.current?.surah
   if (!s || s >= 114) return false
@@ -50,6 +52,7 @@ player.onQueueEnd = async () => {
 }
 const refreshReciterName = () => loadEditions().then((e) => { reciterName = e.reciters?.find((r) => r.id === getPrefs().reciter)?.name || reciterName }).catch(() => {})
 export function initAudio() {
+  loadMirrorStatus()
   const apply = (_p, patch) => {
     const p = getPrefs(); setContinuous(p.continuous)
     if (!patch || 'repeat' in patch) player.setRepeat({ ...p.repeat, count: p.repeat.count || Infinity })
@@ -66,7 +69,7 @@ async function bismTrack(s, reciter) {
   if (s === 1 || s === 9) return null
   try {
     // صوت API سورهٔ حمد گاه بدون بسم‌الله شمرده می‌شود (مورد ۱ = «الحمد»)؛ پس فقط از فایل همراه اپ، یا (با تراز خاموش) مورد ۱
-    let src = await sampleBismillah(reciter)
+    let src = (await sampleBismillah(reciter)) || mirrorUrls(reciter, 1, 1)[0] || ''
     if (!src && !getPrefs().fatihaAlign) src = (await ensureAudio(reciter, 1, 1)).find((x) => x.n === 1)?.audio || ''
     if (!src) return null
     return { id: `${reciter}|${s}|bism`, src, surah: s, ayah: 0, bism: true, reciter, count: surahByN(s).count, title: `سوره ${surahByN(s).fa} · بسم‌الله`, subtitle: reciterName || 'قاری' }

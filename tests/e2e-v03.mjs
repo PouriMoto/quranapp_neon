@@ -27,5 +27,25 @@ ok(await p.locator('.nav-item').count() === 4, 'نوار پایین هنوز ۴ 
   await q.reload(); await q.waitForSelector('details.adv'); ok(await q.locator('details.adv').evaluate((d) => d.open), 'وضعیت باز بودن به یاد سپرده می‌شود')
   await c2.close()
 }
+// ——— چند API: سرور اصلی خاموش، جایگزین روشن
+{
+  const c3 = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', serviceWorkers: 'block' }); const m3 = await installMock(c3, { primaryDown: true, fallbackUp: true })
+  const q = await c3.newPage(); await q.goto(U + '/quran/108'); await q.waitForSelector('.ayah', { timeout: 30000 })
+  ok(m3.log.some((x) => x.startsWith('FB:/surah/108/quran-simple')), 'سرور اصلی خاموش: متن سوره از سرور جایگزین آمد')
+  ok(await q.locator('.ayah').count() === 3, 'سورهٔ ۱۰۸ با ۳ آیه نمایش داده شد')
+  await q.waitForFunction(() => /سرور جایگزین/.test(document.querySelector('.toast')?.textContent || ''), null, { timeout: 5000 }).then(() => ok(true, 'toast «سرور جایگزین… کمی صبر کنید»')).catch(() => ok(false, 'toast سرور جایگزین دیده نشد'))
+  await c3.close()
+}
+// ——— چند منبع صوت: لینک API خراب، آینه سالم
+{
+  const c4 = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', serviceWorkers: 'block' }); const m4 = await installMock(c4, { mirrorsUp: true })
+  await c4.route('https://cdn.mock/**', (r) => r.abort('connectionrefused'))
+  const q = await c4.newPage(); await q.goto(U + '/quran/108?ayah=2'); await q.waitForSelector('#a-2.is-selected')
+  await q.evaluate(async () => { const { playAyah } = await import('/js/player/quran-audio.js'); await playAyah(108, 2) })
+  let src = ''; for (let i = 0; i < 40 && !/islamic\.network/.test(src); i++) { await q.waitForTimeout(250); src = await q.evaluate(async () => (await import('/js/player/player.js')).player.audio.src) }
+  ok(/cdn\.islamic\.network\/quran\/audio\/128\/ar\.abdulbasitmurattal\/6206\.mp3$/.test(src), 'لینک API خراب: پخش به منبع جایگزین رفت (' + src.split('/').slice(-3).join('/') + ')')
+  ok(await q.evaluate(async () => { const { player } = await import('/js/player/player.js'); return !player.error }), 'پلیر در حالت خطا نیست')
+  await c4.close()
+}
 ok(errs.length === 0, 'بدون خطا ' + errs.join('|'))
 console.log(`\n${pass} ✅ ${fail} ❌`); await b.close(); process.exit(fail ? 1 : 0)

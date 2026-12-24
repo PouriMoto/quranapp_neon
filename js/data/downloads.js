@@ -7,6 +7,7 @@ import { Emitter } from '../lib/events.js'
 import * as idb from '../lib/idb.js'
 import { AYAH_COUNTS } from './surah-static.js'
 import { sampleItems } from './sample-audio.js'
+import { mirrorUrls } from './audio-mirrors.js'
 
 const ev = new Emitter()
 const jobs = new Map() // s → {status, done, total, ctl, error, audio}
@@ -62,9 +63,14 @@ export function startDownload(s, { audio = true } = {}) {
           if (it.audio && !(await idb.get('audio', audioKey(p.reciter, s, it.n)))) {
             if (await lowSpace()) throw new Error('فضای ذخیره‌سازی کم است')
             let blob
+            // منبع اصلی، سپس آینه‌ها (برای حمد نه: شمارش آیه‌هایش با فهرست API یکی نیست)
+            const urls = [it.audio, ...(s === 1 ? [] : mirrorUrls(p.reciter, s, it.n))]
             for (let t = 0; t < 3 && !blob; t++) {
-              try { const r = await fetch(it.audio, { signal: ctl.signal }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); blob = await r.blob() }
-              catch (e) { if (ctl.signal.aborted) throw e; if (t === 2) throw e; await new Promise((r) => setTimeout(r, 500 * (t + 1))) }
+              for (const u of urls) {
+                try { const r = await fetch(u, { signal: ctl.signal }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); blob = await r.blob(); break }
+                catch (e) { if (ctl.signal.aborted) throw e; if (t === 2 && u === urls.at(-1)) throw e }
+              }
+              if (!blob) await new Promise((r) => setTimeout(r, 500 * (t + 1)))
             }
             await idb.put('audio', audioKey(p.reciter, s, it.n), { blob, stored: Date.now() })
           }
