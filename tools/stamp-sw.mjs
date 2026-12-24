@@ -1,7 +1,8 @@
 // فهرست پیش‌کش و نام کش sw.js را از روی فایل‌های واقعی می‌سازد. بعد از هر تغییر فایل‌ها اجرا شود.
 // node tools/stamp-sw.mjs [--check]   (--check: فقط بررسی؛ اگر کهنه باشد خطا می‌دهد)
+import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIRS = ['css', 'js', 'fonts', 'assets', 'data'].filter((d) => fs.existsSync(path.join(root, d)))
 const SKIP = /^assets\/audio\// // نمونه صوت حجیم است؛ با اولین پخش کش می‌شود (sw.js)
 const ROOT_FILES = ['index.html', 'manifest.webmanifest']

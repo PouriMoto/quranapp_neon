@@ -1,9 +1,10 @@
 import { h, icon } from '../lib/dom.js'
 import { getPrefs, setPrefs, defaults } from '../state/prefs.js'
 import { loadEditions, fallbackEditions } from '../data/editions.js'
+import { loadReciterStatus, isUnstable } from '../data/reciter-status.js'
 import { onDownload, requestPersistence, queueAdd, queuePause, queueResume, queueClear, queueState, onQueue, VPN_HINT } from '../data/downloads.js'
 import { AYAH_COUNTS } from '../data/surah-static.js'
-import { usageEstimate, savedReport, deleteSurahText, deleteSurahAudioAll, clearDownloads, wipeEverything, formatBytes } from '../data/storage.js'
+import { usageEstimate, savedReport, deleteSurahTextUndo, deleteSurahAudioUndo, clearDownloadsUndo, wipeEverything, formatBytes } from '../data/storage.js'
 import { surahByN, loadSurahs } from '../data/surahs.js'
 import { RATES, rateLabel } from '../player/rate.js'
 import { sleep } from '../player/sleep.js'
@@ -17,6 +18,7 @@ import { rawFavs, replaceAllFavs } from '../state/favorites.js'
 import { DEFAULT_CATS, getCustomCats, setCustomCats } from '../state/categories.js'
 import { buildBackup, parseBackup, planImport, MAX_BYTES } from '../lib/backup-schema.js'
 import { toast } from '../ui/toast.js'
+import { readJson, writeJson } from '../lib/storage.js'
 import { openSheet } from '../ui/sheet.js'
 import { getMem, getPlan, setMem, setPlan, clearMemory, memoryCount } from '../state/memory.js'
 import { mergeMem, mergePlan } from '../memorize/engine.js'
@@ -57,7 +59,6 @@ export async function mount(root) {
       h('div', { class: 'field' }, h('span', null, 'سرعت پخش'), seg('rate', RATES.map((r) => [r, rateLabel(r)]))),
       toggle('پخش پیوسته (رفتن به سورهٔ بعد)', 'continuous'),
       toggle('دنبال‌کردن آیهٔ در حال پخش (اسکرول خودکار)', 'followPlayback'),
-      toggle('اصلاح تراز صوت سورهٔ حمد با متن (آیهٔ ۱ = بسم‌الله)', 'fatihaAlign'),
       h('button', { type: 'button', class: 'btn secondary small', dataset: { act: 'sleep' }, onclick: openSleepSheet }, icon('timer', 16), 'تایمر خواب: ', sleepLabel),
       h('p', { class: 'note' }, 'تکرار آیه و بازه از داخل پخش‌کنندهٔ پایین صفحه تنظیم می‌شود.'))
 
@@ -99,7 +100,10 @@ export async function mount(root) {
     drawInstall(); offs.push(onInstallState(drawInstall))
     const about = sec('دربارهٔ این نسخه', h('p', { class: 'note' }, `قرآن نئون · ${VERSION_LABEL}. داده‌ها پیش‌فرض فقط روی همین دستگاه می‌مانند؛ همگام‌سازی ابری اختیاری است.`), installBtn)
     const cloud = syncSection(sec); offs.push(cloud.destroy)
-    root.replaceChildren(look, voiceSec, audioSec, dataSec, backupSec, cloud.el, resetSec, about)
+    const advAudio = sec('صوت (پیشرفته)', toggle('اصلاح تراز صوت سورهٔ حمد با متن (آیهٔ ۱ = بسم‌الله)', 'fatihaAlign'))
+    const advOpen = readJson('adv.open', false)
+    const adv = h('details', { class: 'adv', dataset: { role: 'advanced' }, open: advOpen, ontoggle: (e) => writeJson('adv.open', e.target.open) }, h('summary', null, 'تنظیمات پیشرفته (پشتیبان‌گیری، همگام‌سازی، بازنشانی)'), advAudio, backupSec, cloud.el, resetSec)
+    root.replaceChildren(voiceSec, look, audioSec, dataSec, adv, about)
 
     offs.push(onDownload((_k, j) => { if (j?.status === 'running') return; clearTimeout(dlT); dlT = setTimeout(() => alive && drawData(), 400) }), () => clearTimeout(dlT)) // پیشرفتِ لحظه‌ای فقط نوار صف را به‌روز می‌کند
     fillEditions(trHost, recHost)
@@ -112,15 +116,25 @@ export async function mount(root) {
       const trs = ed.translations?.length ? ed.translations : fb.translations, recs = ed.reciters?.length ? ed.reciters : fb.reciters
       names = new Map([...trs, ...recs].map((x) => [x.id, x.name]))
       trH.replaceChildren(select('ترجمهٔ فارسی', 'translation', withCurrent(trs.map((t) => [t.id, t.name]), 'translation'), () => toast('ترجمه تغییر کرد؛ متن‌های ذخیره‌شدهٔ ترجمهٔ قبلی حذف نمی‌شوند.')))
-      const sel = h('select', { 'aria-label': 'قاری', onchange: (e) => { setPrefs({ reciter: e.target.value }); toast('قاری تغییر کرد؛ دانلودهای قبلی بی‌اثر نمی‌شوند و با بازگشت به همان قاری دوباره استفاده می‌شوند.') } })
+      const recStatus = await loadReciterStatus()
+      const list = h('ul', { class: 'rec-list', role: 'listbox', 'aria-label': 'فهرست قاریان', dataset: { role: 'rec-list' } })
+      const norm = (x) => String(x).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[أإآ]/g, 'ا')
       const fillRec = (q = '') => {
-        const cur = getPrefs().reciter, t = q.trim().toLowerCase()
-        const list = withCurrent(recs.map((r) => [r.id, r.name]), 'reciter').filter(([id, nm]) => id === cur || !t || nm.toLowerCase().includes(t) || id.toLowerCase().includes(t))
-        sel.replaceChildren(...list.map(([id, nm]) => h('option', { value: id, selected: id === cur }, nm)))
+        const cur = getPrefs().reciter, t = norm(q.trim())
+        const all = withCurrent(recs.map((r) => [r.id, r.name]), 'reciter')
+        const rows = all.filter(([id, nm]) => id === cur || !t || norm(nm).includes(t) || norm(id).includes(t) || norm(recs.find((r) => r.id === id)?.en || '').includes(t))
+          .sort((x, y) => (isUnstable(recStatus, x[0]) - isUnstable(recStatus, y[0])) || (x[0] === cur ? -1 : y[0] === cur ? 1 : 0))
+        list.replaceChildren(...(rows.length ? rows.map(([id, nm]) => {
+          const bad = isUnstable(recStatus, id), on = id === cur
+          return h('li', { role: 'option', 'aria-selected': on, class: 'rec' + (on ? ' on' : '') + (bad ? ' bad' : ''), dataset: { id }, tabindex: 0,
+            onclick: () => pick(id), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(id) } } },
+            h('span', { lang: 'ar', dir: 'rtl' }, nm), bad ? h('small', { class: 'tag-bad', title: 'در آخرین بررسی صوت این قاری از API دریافت نشد' }, 'ناپایدار') : null, on ? icon('check', 16) : null)
+        }) : [h('li', { class: 'note' }, 'قاری‌ای با این نام پیدا نشد.')]))
       }
+      const pick = (id) => { if (id === getPrefs().reciter) return; setPrefs({ reciter: id }); toast('قاری تغییر کرد؛ دانلودهای قبلی بی‌اثر نمی‌شوند و با بازگشت به این قاری دوباره قابل‌پخش‌اند.'); fillRec(q.value) }
+      const q = h('input', { type: 'search', class: 'field-search', placeholder: 'جستجوی قاری (فارسی، عربی یا انگلیسی)…', 'aria-label': 'جستجوی قاری', dataset: { role: 'rec-q' }, oninput: (e) => fillRec(e.target.value) })
       fillRec()
-      recH.replaceChildren(h('div', { class: 'field' }, h('span', null, 'قاری', ' ', h('small', { class: 'muted' }, `(${fa(recs.length)} قاری)`)),
-        h('input', { type: 'search', class: 'field-search', placeholder: 'جستجوی قاری…', 'aria-label': 'جستجوی قاری', oninput: (e) => fillRec(e.target.value) }), sel))
+      recH.replaceChildren(h('div', { class: 'field' }, h('span', null, 'قاری', ' ', h('small', { class: 'muted' }, `(${fa(recs.length)} قاری)`)), q, list))
       drawData()
     }
     function withCurrent(list, key) { const cur = getPrefs()[key]; return list.some(([id]) => id === cur) ? list : [[cur, cur], ...list] }
@@ -198,8 +212,8 @@ export async function mount(root) {
       return h('li', { class: 'dl-row', dataset: { s: r.s } },
         h('div', { class: 'dl-row__info' }, h('a', { href: href(`/quran/${r.s}`), 'data-link': `/quran/${r.s}` }, h('b', null, `${fa(r.s)}. ${sName}`)), h('small', null, textLine), h('small', null, audioLine)),
         h('div', { class: 'dl-row__acts' },
-          h('button', { type: 'button', class: 'btn secondary small', disabled: !r.audio.length, dataset: { act: 'del-audio' }, 'aria-label': `حذف صوت سورهٔ ${sName}`, onclick: async () => { await deleteSurahAudioAll(r.s); toast(`صوت سورهٔ ${sName} حذف شد`); drawData() } }, icon('trash-2', 14), 'صوت'),
-          h('button', { type: 'button', class: 'btn secondary small', disabled: !r.text.length, dataset: { act: 'del-text' }, 'aria-label': `حذف متن سورهٔ ${sName}`, onclick: async () => { await deleteSurahText(r.s); toast(`متن سورهٔ ${sName} حذف شد`); drawData() } }, icon('trash-2', 14), 'متن')))
+          h('button', { type: 'button', class: 'btn secondary small', disabled: !r.audio.length, dataset: { act: 'del-audio' }, 'aria-label': `حذف صوت سورهٔ ${sName}`, onclick: async () => { const undo = await deleteSurahAudioUndo(r.s); toast(`صوت سورهٔ ${sName} حذف شد`, '', { label: 'بازگردانی', fn: async () => { await undo(); drawData() } }); drawData() } }, icon('trash-2', 14), 'صوت'),
+          h('button', { type: 'button', class: 'btn secondary small', disabled: !r.text.length, dataset: { act: 'del-text' }, 'aria-label': `حذف متن سورهٔ ${sName}`, onclick: async () => { const undo = await deleteSurahTextUndo(r.s); toast(`متن سورهٔ ${sName} حذف شد`, '', { label: 'بازگردانی', fn: async () => { await undo(); drawData() } }); drawData() } }, icon('trash-2', 14), 'متن')))
     }
     host.replaceChildren(usage,
       h('h4', { class: 'sub' }, `سوره‌های ذخیره‌شده (${fa(rep.rows.length)})`),
@@ -208,8 +222,8 @@ export async function mount(root) {
       h('p', { class: 'note' }, 'پاک‌سازی دانلودها فقط متن و صوت ذخیره‌شده را حذف می‌کند؛ گنجینه، یادداشت‌ها و تنظیمات می‌مانند و متن در صورت نیاز دوباره دریافت می‌شود.'))
   }
   async function clearAll() {
-    if (!(await confirmDialog({ title: 'پاک‌سازی دانلودها', message: 'همهٔ متن و صوت ذخیره‌شده از این دستگاه حذف می‌شود. این کار قابل بازگشت نیست (می‌توانید دوباره دانلود کنید).', confirmLabel: 'پاک‌سازی', danger: true }))) return
-    await clearDownloads(); toast('دانلودها پاک شد'); drawData()
+    const undo = await clearDownloadsUndo()
+    toast('دانلودها پاک شد', '', { label: 'بازگردانی', fn: async () => { await undo(); toast('دانلودها بازگردانده شد'); drawData() } }); drawData()
   }
 
   // ——— خروجی / ورودی

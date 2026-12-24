@@ -166,9 +166,9 @@ export async function mount(root) {
             h('button', { type: 'button', class: 'btn', dataset: { act: 'reveal' }, onclick: () => { phase = 'reveal'; draw() } }, icon('eye', 18), 'نمایش آیه'),
             !fading && !hint ? h('button', { type: 'button', class: 'btn secondary', dataset: { act: 'hint' }, onclick: () => { hint = true; draw() } }, icon('lightbulb', 18), 'راهنما') : null),
           plan.fade ? h('div', { class: 'row-actions fade-ctl', dataset: { role: 'fade-ctl' } },
-            h('button', { type: 'button', class: 'btn secondary small', dataset: { act: 'easier' }, disabled: lv <= 0, onclick: () => { level = stepLevel(level, -1); revealed.clear(); draw() } }, 'آسان‌تر'),
-            h('span', { class: 'note', dataset: { role: 'level' } }, `سطح محو: ${fa(lv + 1)} از ${fa(FADE_LEVELS.length)}`),
-            h('button', { type: 'button', class: 'btn secondary small', dataset: { act: 'harder' }, disabled: lv >= FADE_LEVELS.length - 1, onclick: () => { level = stepLevel(level, 1); revealed.clear(); draw() } }, 'سخت‌تر')) : null)
+            h('button', { type: 'button', class: 'btn secondary small', dataset: { act: 'harder' }, disabled: lv >= FADE_LEVELS.length - 1, onclick: () => { level = stepLevel(level, 1); revealed.clear(); draw() } }, 'سخت‌تر'),
+            h('span', { class: 'note', dataset: { role: 'level' } }, `دشواری: ${fa(lv + 1)} از ${fa(FADE_LEVELS.length)}`),
+            h('button', { type: 'button', class: 'btn secondary small', dataset: { act: 'easier' }, disabled: lv <= 0, onclick: () => { level = stepLevel(level, -1); revealed.clear(); draw() } }, 'آسان‌تر')) : null)
       } else {
         put(label, arBox(t.ar), trBox(), h('p', { class: 'note' }, 'چقدر درست یادتان بود؟'),
           h('div', { class: 'rate-row' }, RATING_UI.map(([r, text, ic]) => h('button', { type: 'button', class: 'btn rate rate--' + r, dataset: { rate: r }, onclick: () => rate(r) }, icon(ic, 18), text))),

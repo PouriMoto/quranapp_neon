@@ -1,11 +1,12 @@
 // S18: متن/صوت همراه اپ — اعتبارسنجی، بارگیری و اسکریپت‌های tools (روی API جعلی محلی). node tests/unit-bundle.mjs
+import { fileURLToPath } from 'node:url'
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { execFile } from 'node:child_process'; import { promisify } from 'node:util'
 import { parseBundle, buildBundle, loadBundle, bundledSurah, resetBundleCache } from '../js/data/bundle.js'
 import { parseSampleManifest } from '../js/data/sample-audio.js'
 import { AYAH_COUNTS } from '../js/data/surah-static.js'
 const run = promisify(execFile)
-const R = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
+const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let pass = 0, fail = 0
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '✅ ' : '❌ ') + m) }
 const good = (ed = 'quran-simple') => ({ v: 1, edition: ed, name: 'x', s: AYAH_COUNTS.map((c, i) => Array.from({ length: c }, (_, j) => `متن ${i + 1}:${j + 1}`)) })

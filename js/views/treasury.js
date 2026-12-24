@@ -14,6 +14,7 @@ import { addAyahToMemorize, addSurahToMemorize, ayahInPlan, surahInPlan } from '
 import { toast } from '../ui/toast.js'
 import { href } from '../app/router.js'
 import { readJson, writeJson } from '../lib/storage.js'
+import { randomAyah } from '../data/random-ayah.js'
 
 export async function mount(root) {
   await Promise.all([loadSurahs(), loadFavs()])
@@ -27,7 +28,26 @@ export async function mount(root) {
   const sortSel = h('select', { 'aria-label': 'مرتب‌سازی', onchange: (e) => { ui.sort = e.target.value; writeJson('treasury.sort', ui.sort); draw() } },
     [['time', 'جدیدترین'], ['surah', 'ترتیب سوره'], ['cat', 'دسته']].map(([v, t]) => h('option', { value: v, selected: v === ui.sort }, t)))
   const list = h('div', { class: 'treasury-list' })
-  root.append(h('div', { class: 'treasury-head' }, tabs, h('label', { class: 'sortbox' }, sortSel)), catRow, list)
+  // کارت «آیهٔ تصادفی» (هر بار باز شدن صفحه یک آیهٔ جدید؛ متن همراه اپ/کش/API)
+  let rnd = null
+  const rndCard = h('section', { class: 'rnd', dataset: { role: 'random' }, 'aria-label': 'آیهٔ تصادفی' })
+  async function drawRandom() {
+    rnd = randomAyah(Math.random, rnd); const r = rnd
+    rndCard.replaceChildren(h('p', { class: 'note' }, 'در حال آوردن آیه…'))
+    try {
+      const { ar, tr } = await textFor(r.s, r.n); if (!alive || rnd !== r) return
+      let t = cleanText(ar[r.n - 1]?.text ?? ''); if (r.n === 1 && r.s !== 1) t = stripBismillah(t)
+      rndCard.replaceChildren(
+        h('div', { class: 'rnd__ref' }, h('b', null, `${surahByN(r.s).fa} · آیهٔ ${fa(r.n)}`), h('button', { type: 'button', class: 'btn secondary small', dataset: { act: 'rnd-next' }, onclick: drawRandom }, icon('repeat', 16), 'آیهٔ دیگر')),
+        h('p', { class: 'mem-ar', lang: 'ar', dir: 'rtl', dataset: { role: 'rnd-ar' } }, t || 'متن در دسترس نیست'),
+        h('p', { class: 'mem-tr', dataset: { role: 'rnd-tr' } }, faText(tr[r.n - 1]?.text ?? '')),
+        h('div', { class: 'row-actions' },
+          h('a', { class: 'btn small', href: href(`/quran/${r.s}?ayah=${r.n}`), 'data-link': `/quran/${r.s}?ayah=${r.n}` }, 'خواندن در قرآن'),
+          h('button', { type: 'button', class: 'btn secondary small', onclick: () => playSingle(r.s, r.n) }, icon('play', 16), 'پخش')))
+    } catch (e) { if (alive && rnd === r) rndCard.replaceChildren(h('p', { class: 'note' }, 'آیهٔ تصادفی بدون اینترنت/متن ذخیره‌شده در دسترس نیست. '), h('button', { type: 'button', class: 'btn secondary small', onclick: drawRandom }, 'تلاش دوباره')) }
+  }
+  drawRandom()
+  root.append(rndCard, h('div', { class: 'treasury-head' }, tabs, h('label', { class: 'sortbox' }, sortSel)), catRow, list)
   const off = onFavs(() => alive && draw())
 
   const favs = () => allFavs()

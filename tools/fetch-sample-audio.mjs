@@ -5,6 +5,7 @@
 //   node tools/fetch-sample-audio.mjs --verify
 // گزینه‌ها: --out assets/audio/sample  --api …  --name "عبدالباسط (مرتل)"
 // نکته: سورهٔ ۱ هم «بسم‌الله» آغاز سوره‌ها را آفلاین می‌کند. حجم کل را کم نگه دارید (چند مگابایت).
+import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'; import path from 'node:path'
 import { parseArgs, DEFAULT_API, getWithRetry, pool, vpnHint } from './lib/qapi.mjs'
 import { ayahsOf, ayahItem } from '../js/data/normalize.js'
@@ -12,7 +13,7 @@ import { AYAH_COUNTS } from '../js/data/surah-static.js'
 import { parseSampleManifest } from '../js/data/sample-audio.js'
 
 const a = parseArgs(process.argv.slice(2)); const RT = Number.isFinite(+a.retries) && a.retries !== true ? +a.retries : 4
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const out = path.resolve(root, a.out || 'assets/audio/sample'), api = a.api || DEFAULT_API
 const reciter = a.reciter || 'ar.abdulbasitmurattal.hafs'
 const surahs = String(a.surahs || '1,112').split(',').map(Number).filter((s) => Number.isInteger(s) && s >= 1 && s <= 114)

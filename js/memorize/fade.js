@@ -1,15 +1,14 @@
 // محو تدریجی آیه (S15) — خالص و قابل تست. پشتیبان «کمک‌چرخ‌ها»ست: هرچه آیه بهتر حفظ شده، کلمه‌های بیشتری محو می‌شود.
-// سطح‌ها: light (≈۳۰٪ کلمات محو) ← half (≈۶۰٪) ← letters (فقط حرف اول هر کلمه) ← none (هیچ متنی).
+// شروع از سخت‌ترین (none) و آسان‌شدن با دکمه. سطح‌ها: light (≈۳۰٪ کلمات محو) ← half (≈۶۰٪) ← letters (فقط حرف اول هر کلمه) ← none (هیچ متنی).
 // مجموعهٔ کلمات محو برای هر آیه پایدار است (بذر از کلید آیه) و سطح بالاتر ⊇ سطح پایین‌تر.
 export const FADE_LEVELS = ['light', 'half', 'letters', 'none']
 export const FADE_RATIO = { light: 0.3, half: 0.6 }
 const MARKS = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/
 
-/** سطح پیش‌فرض: آیهٔ تازه کم‌محو؛ مرور بر پایهٔ جعبه؛ «نتوانستم» دوباره یک پله آسان‌تر. */
-export function defaultLevel(kind, rec, retry = false) {
-  let i = kind === 'new' ? 0 : (rec?.box ?? 0) <= 1 ? 1 : (rec?.box ?? 0) <= 3 ? 2 : 3
-  if (retry) i = Math.max(0, i - 1)
-  return FADE_LEVELS[i]
+/** سطح پیش‌فرض (v0.3): همیشه از سخت‌ترین شروع می‌کنیم (هیچ متنی) و کاربر با «آسان‌تر» پله‌پله پایین می‌آید؛
+ *  «نتوانستم» (retry) یک پله آسان‌تر از سخت‌ترین. kind/rec برای سازگاری امضا می‌مانند. */
+export function defaultLevel(_kind, _rec, retry = false) {
+  return FADE_LEVELS[FADE_LEVELS.length - (retry ? 2 : 1)]
 }
 export const stepLevel = (level, d) => FADE_LEVELS[Math.min(FADE_LEVELS.length - 1, Math.max(0, FADE_LEVELS.indexOf(level) + d))]
 export const splitWords = (text) => String(text ?? '').split(/\s+/).filter(Boolean)

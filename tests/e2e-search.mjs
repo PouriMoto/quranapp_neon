@@ -106,7 +106,7 @@ const favKeys = (p) => p.evaluate(() => new Promise((res) => { const r = indexed
   await p.fill('.search-input', 'الرَّحْمَةِ'); await p.press('.search-input', 'Enter'); await p.waitForSelector('[data-act=switch-ar]')
   ok(true, 'عبارت عربی بدون نتیجه: پیشنهاد «جستجو در متن عربی»')
   await p.click('[data-act=switch-ar]'); await p.waitForSelector('.search-empty')
-  ok(await p.locator('.seg__b.active').getAttribute('data-mode') === 'ar' && /هنوز متن عربی سوره‌ای/.test(await p.locator('.search-empty').innerText()), 'حالت عربی بدون سورهٔ ذخیره‌شده: راهنما')
+  await p.waitForFunction(() => !/در حال جستجو/.test(document.querySelector('.search-empty')?.textContent || 'x'), null, { timeout: 15000 }); ok(await p.locator('.seg__b.active').getAttribute('data-mode') === 'ar' && /هنوز متن عربی سوره‌ای/.test(await p.locator('.search-empty').innerText()), 'حالت عربی بدون سورهٔ ذخیره‌شده: راهنما')
   ok(new URL(p.url()).searchParams.get('mode') === 'ar', 'mode در URL')
   await p.click('[data-mode=tr]'); await p.fill('.search-input', 'شکر'); await p.press('.search-input', 'Enter'); await p.waitForSelector('.rcard')
   ok(await cards(p).count() === 20 && /۳۰ نتیجه/.test(await p.locator('[data-role=status]').innerText()), 'صفحه‌بندی: ۲۰ مورد نخست از ۳۰')

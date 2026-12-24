@@ -1,8 +1,8 @@
 // Service Worker پوستهٔ اپ — فقط فایل‌های همین اپ. API و صوت (cross-origin) هرگز اینجا کش نمی‌شوند (صوت در IndexedDB).
 // فهرست و نام کش را نزن دستی: node tools/stamp-sw.mjs
 /* STAMP:BEGIN */
-const VERSION = '0.2.1'
-const HASH = '5b0b0212'
+const VERSION = '0.2.3'
+const HASH = 'b596bff9'
 const FILES = [
   "assets/icons/apple-touch-icon.png",
   "assets/icons/icon-192.png",
@@ -29,6 +29,9 @@ const FILES = [
   "js/data/editions.js",
   "js/data/normalize.js",
   "js/data/quran.js",
+  "js/data/random-ayah.js",
+  "js/data/reciter-names.js",
+  "js/data/reciter-status.js",
   "js/data/sample-audio.js",
   "js/data/search.js",
   "js/data/storage.js",

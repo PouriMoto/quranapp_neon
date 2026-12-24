@@ -7,6 +7,7 @@ export function installMock(ctx, opts = {}) {
   const log = []
   const o = { supportsOffset: true, failSurah: null, searchFail: null, searchDelay: 0, networkDown: false, ...opts }
   return Promise.all([
+    opts.advClosed ? null : ctx.addInitScript(() => { try { localStorage.setItem('qn.adv.open', 'true') } catch {} }), // بخش «پیشرفتهٔ» تنظیمات در تست‌ها باز باشد
     ctx.route('https://api.quranhub.com/**', async (route) => {
       if (o.networkDown) return route.abort('internetdisconnected')
       const u = new URL(route.request().url()); const p = u.pathname.replace('/v1', ''); log.push(p + u.search)

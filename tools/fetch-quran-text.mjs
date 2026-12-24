@@ -5,6 +5,7 @@
 //   node tools/fetch-quran-text.mjs --verify              ← فقط اعتبارسنجی فایل‌های موجود
 // گزینه‌ها: --out data  --api https://api.quranhub.com/v1  --concurrency 3
 // ادامه‌پذیر: سوره‌های گرفته‌شده در data/.partial-<edition>.json می‌ماند و در اجرای بعد دوباره گرفته نمی‌شود.
+import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'; import path from 'node:path'
 import { parseArgs, DEFAULT_API, getWithRetry, pool, vpnHint } from './lib/qapi.mjs'
 import { ayahsOf, ayahItem } from '../js/data/normalize.js'
@@ -12,7 +13,7 @@ import { AYAH_COUNTS } from '../js/data/surah-static.js'
 import { parseBundle, buildBundle } from '../js/data/bundle.js'
 
 const a = parseArgs(process.argv.slice(2)); const RT = Number.isFinite(+a.retries) && a.retries !== true ? +a.retries : 4
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const out = path.resolve(root, a.out || 'data'), api = a.api || DEFAULT_API, conc = Math.max(1, Math.min(6, +a.concurrency || 3))
 const editions = String(a.editions || 'quran-simple,fa.fooladvand').split(',').map((x) => x.trim()).filter(Boolean)
 fs.mkdirSync(out, { recursive: true })

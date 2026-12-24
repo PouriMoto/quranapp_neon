@@ -53,6 +53,17 @@ export const deleteSurahText = (s) => deleteWhere('text', s)
 /** حذف صوت (همهٔ قاری‌ها) یک سوره. */
 export const deleteSurahAudioAll = (s) => deleteWhere('audio', s)
 
+// ——— حذف با «بازگردانی» (toast): قبل از حذف، ورودی‌ها (Blobها ارجاعی‌اند، نه کپی) نگه داشته می‌شوند
+const snap = async (store, pred) => (await idb.entries(store)).filter(([k]) => pred(k))
+const restore = async (store, list) => { for (const [k, v] of list) await idb.put(store, k, v) }
+/** حذف و برگرداندن تابع بازگردانی. */
+export async function deleteSurahTextUndo(s) { const a = await snap('text', (k) => parseKey(k).s === s); await deleteSurahText(s); return () => restore('text', a) }
+export async function deleteSurahAudioUndo(s) { const a = await snap('audio', (k) => parseKey(k).s === s); await deleteSurahAudioAll(s); return () => restore('audio', a) }
+export async function clearDownloadsUndo() {
+  const [t, a] = await Promise.all([snap('text', () => true), snap('audio', () => true)])
+  await clearDownloads(); return async () => { await restore('text', t); await restore('audio', a) }
+}
+
 /** پاک‌سازی دانلودها: متن و صوت. علاقه‌مندی‌ها، یادداشت‌ها و تنظیمات دست‌نخورده می‌مانند. */
 export async function clearDownloads() {
   pauseAllDownloads(); await queueReset()

@@ -1,6 +1,7 @@
 // نگهبان انتشار: sw.js با فایل‌ها هم‌خوان، manifest/آیکون‌ها سالم، مسیرهای مطلق/مخرب نیست. node tests/unit-pwa.mjs
+import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'
-const R = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
+const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let pass = 0, fail = 0
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '✅ ' : '❌ ') + m) }
 let stamped = true; try { execFileSync('node', [path.join(R, 'tools/stamp-sw.mjs'), '--check'], { stdio: 'pipe' }) } catch { stamped = false }
@@ -11,7 +12,7 @@ const jsAll = (d) => fs.readdirSync(path.join(R, d), { withFileTypes: true }).fl
 ok(jsAll('js').every((f) => files.includes(f)) && jsAll('css').every((f) => files.includes(f)), 'همهٔ js/css در پیش‌کش')
 ok(files.includes('index.html') && files.includes('manifest.webmanifest') && !files.some((f) => /^(tests|docs|apps-script)\//.test(f)), 'پوسته هست؛ tests/docs/apps-script نیست')
 const ver = /VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(R, 'js/version.js'), 'utf8'))[1]
-ok(/VERSION = '(.+)'/.exec(sw)[1] === ver && ver === '0.2.1', 'نسخهٔ sw.js = js/version.js = 0.2')
+ok(/VERSION = '(.+)'/.exec(sw)[1] === ver && ver === '0.2.3', 'نسخهٔ sw.js = js/version.js = 0.2')
 const man = JSON.parse(fs.readFileSync(path.join(R, 'manifest.webmanifest'), 'utf8'))
 ok(man.icons.every((i) => fs.existsSync(path.join(R, i.src)) && !i.src.startsWith('/')), 'آیکون‌های manifest موجود و نسبی')
 ok([man.start_url, man.scope, man.id, ...man.shortcuts.map((s) => s.url)].every((u) => u.startsWith('./')), 'manifest: همه مسیرها نسبی (سازگار با زیرپوشهٔ GitHub Pages)')
