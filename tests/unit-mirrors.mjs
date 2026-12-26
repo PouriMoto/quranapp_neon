@@ -10,8 +10,8 @@ setMirrorStatus({ v: 1, ok: { 'ar.alafasy': ['everyayah'] } })
 const f = mirrorUrls('ar.alafasy.hafs', 1, 1); ok(f.length === 1 && f[0].includes('everyayah'), 'وضعیت probe: فقط منبع سالم')
 setMirrorStatus(null); ok(mirrorUrls('ar.alafasy.hafs', 1, 1).length === 3, 'بدون وضعیت: همه')
 ok(MIRRORS.every((m) => m.id && m.name), 'متادیتای منابع')
-const [AQ, QH] = API_SOURCES
-ok(AQ.id === 'alquran' && QH.id === 'quranhub', 'ترتیب منابع API: Al Quran Cloud اول، QuranHub آخر')
+const [QH, AQ] = API_SOURCES
+ok(QH.id === 'quranhub' && AQ.id === 'alquran', 'ترتیب منابع API: QuranHub اول، Al Quran Cloud پشتیبان')
 ok(pathFor(AQ, '/surah/1/ar.alafasy.hafs') === '/surah/1/ar.alafasy' && pathFor(QH, '/surah/1/ar.alafasy.hafs') === '/surah/1/ar.alafasy.hafs' && pathFor(AQ, '/surah/1/quran-simple?offset=0&limit=5') === '/surah/1/quran-simple?offset=0&limit=5', 'pathFor: «.hafs» فقط برای Al Quran Cloud حذف می‌شود')
 ok(pathFor(AQ, '/edition/') === '/edition' && pathFor(QH, '/edition/') === '/edition/', 'مسیر فهرست: بدون «/» برای Al Quran Cloud')
 ok(sourcesFor('/search/x?language=fa').map((x) => x.id).join() === 'quranhub' && sourcesFor('/surah/1/q').length === 2, 'جستجو فقط روی QuranHub؛ بقیه روی هر دو')

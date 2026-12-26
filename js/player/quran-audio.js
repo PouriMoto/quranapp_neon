@@ -41,14 +41,28 @@ async function ensureAudio(reciter, s, upTo) {
   return align(reciter, s, sm ?? await ensureAyahs(reciter, s, s === 1 ? Infinity : upTo))
 }
 
+/** ترتیب پخش: دانلودشده → فایل همراه اپ → آینه‌ها (everyayah …) → لینک خود API.
+ *  لینک API آخر است چون روی بعضی سرورها timeout می‌شود یا CORS ندارد. */
 player.resolver = async (t, part = 1) => {
   const url = part === 2 ? t.src2 : t.src
-  if (t.bism || !t.reciter) return url // بسم‌الله: فایل همراه اپ یا آدرس مستقیم
-  const n = part === 2 ? t.raw2 : (t.raw ?? t.ayah)
-  const blob = n ? await getAudioBlob(t.reciter, t.surah, n) : null
-  return blob ? URL.createObjectURL(blob) : url
+  if (!t.reciter) return url
+  if (!t.bism) {
+    // حمدِ دانلودشده از آینه: شمارش هم‌تراز متن و تک‌فایل (کلید m{n})
+    const own = t.surah === 1 ? await getAudioBlob(t.reciter, 1, 'm' + t.ayah) : null
+    if (own) return part === 2 ? '' : URL.createObjectURL(own)
+    const n = part === 2 ? t.raw2 : (t.raw ?? t.ayah)
+    const blob = n ? await getAudioBlob(t.reciter, t.surah, n) : null
+    if (blob) return URL.createObjectURL(blob)
+  }
+  if (!/^https?:/.test(url || '')) return url // فایل همراه اپ
+  const mirror = mirrorsOf(t)[0]
+  if (!mirror) return url
+  // آینه آیهٔ ۷ حمد را کامل دارد؛ بخش دوم فقط وقتی لازم است که بخش اول از دانلود قدیمی پخش شده باشد
+  if (part === 2) return (await getAudioBlob(t.reciter, t.surah, t.raw)) ? url : ''
+  return mirror
 }
-player.altResolver = (t) => (t.reciter ? (t.bism ? mirrorUrls(t.reciter, 1, 1) : mirrorUrls(t.reciter, t.surah, t.ayah)) : [])
+const mirrorsOf = (t) => (t.bism ? mirrorUrls(t.reciter, 1, 1) : mirrorUrls(t.reciter, t.surah, t.ayah))
+player.altResolver = (t) => (t.reciter ? [...mirrorsOf(t), t.src].filter(Boolean) : [])
 player.onQueueEnd = async () => {
   const s = player.current?.surah
   if (!s || s >= 114) return false

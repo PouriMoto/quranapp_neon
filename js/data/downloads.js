@@ -60,19 +60,23 @@ export function startDownload(s, { audio = true } = {}) {
         const au = await streamSurah(p.reciter, s, { signal: ctl.signal, need: Infinity })
         let done = 0, next = 0
         const one = async (it) => {
-          if (it.audio && !(await idb.get('audio', audioKey(p.reciter, s, it.n)))) {
+          // حمد: آینه‌ها هم‌تراز متن‌اند ولی فهرست API شاید نه؛ پس با کلید جدا (m{n}) ذخیره می‌شوند
+          const mirrors = mirrorUrls(p.reciter, s, it.n, { forFetch: true })
+          const have = (await idb.get('audio', audioKey(p.reciter, s, it.n))) || (s === 1 && await idb.get('audio', audioKey(p.reciter, s, 'm' + it.n)))
+          if (it.audio && !have) {
             if (await lowSpace()) throw new Error('فضای ذخیره‌سازی کم است')
             let blob
-            // منبع اصلی، سپس آینه‌ها (برای حمد نه: شمارش آیه‌هایش با فهرست API یکی نیست)
-            const urls = [it.audio, ...(s === 1 ? [] : mirrorUrls(p.reciter, s, it.n, { forFetch: true }))]
+            // اول آینه‌ها (CORS دارند)، آخر لینک خود API
+            const urls = [...mirrors, it.audio]
+            let from
             for (let t = 0; t < 3 && !blob; t++) {
               for (const u of urls) {
-                try { const r = await fetch(u, { signal: ctl.signal }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); blob = await r.blob(); break }
+                try { const r = await fetch(u, { signal: ctl.signal }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status }); blob = await r.blob(); from = u; break }
                 catch (e) { if (ctl.signal.aborted) throw e; if (t === 2 && u === urls.at(-1)) throw e }
               }
               if (!blob) await new Promise((r) => setTimeout(r, 500 * (t + 1)))
             }
-            await idb.put('audio', audioKey(p.reciter, s, it.n), { blob, stored: Date.now() })
+            await idb.put('audio', audioKey(p.reciter, s, s === 1 && from !== it.audio ? 'm' + it.n : it.n), { blob, stored: Date.now() })
           }
           done++; if (done % 2 === 0 || done === au.items.length) upd(done)
         }

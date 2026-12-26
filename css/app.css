@@ -282,3 +282,16 @@ body{overflow-x:clip}
 .rec>span{flex:1}.rec.on{background:var(--surface-2);font-weight:600}.rec.bad{opacity:.6}.tag-bad{padding:1px 8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);font-size:.75rem}
 .adv{margin-top:14px;border-top:1px solid var(--border);padding-top:8px}.adv>summary{cursor:pointer;min-height:var(--tap);display:flex;align-items:center;font-weight:600}
 .diag{margin:8px 0 0;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:.78rem;line-height:1.7;white-space:pre-wrap;word-break:break-all;max-height:50vh;overflow:auto;user-select:text}
+
+/* ——— فونت بزرگ و صفحهٔ باریک ——— */
+/* ستون گرید نباید به اندازهٔ بلندترین متن کش بیاید (بیرون‌زدن کارت‌ها از صفحه) */
+.treasury-list,.search-list,.plan-list,.mem,.mem-card{grid-template-columns:minmax(0,1fr)}
+.tcard,.rcard{min-width:0}
+.ayah__ar,.mem-ar{overflow-wrap:break-word}
+/* کارت بستهٔ گنجینه: سه سطر کامل، بدون بریدن اعراب */
+.tcard:not(.open) .ayah__ar{-webkit-line-clamp:3;line-height:2.3}
+/* دکمه‌های کارت: سه‌ستونه تا برچسب‌ها روی هم نیفتند */
+.tcard__actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+.tcard__btn{min-width:0;white-space:normal;text-align:center;line-height:1.6}
+.treasury-head{flex-wrap:wrap}
+.dl-row{flex-wrap:wrap}.dl-row__info{flex:1 1 180px}

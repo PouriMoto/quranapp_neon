@@ -1,8 +1,8 @@
 // Service Worker پوستهٔ اپ — فقط فایل‌های همین اپ. API و صوت (cross-origin) هرگز اینجا کش نمی‌شوند (صوت در IndexedDB).
 // فهرست و نام کش را نزن دستی: node tools/stamp-sw.mjs
 /* STAMP:BEGIN */
-const VERSION = '0.2.8'
-const HASH = 'db2c74d1'
+const VERSION = '0.2.9'
+const HASH = '11e82a3a'
 const FILES = [
   "assets/icons/apple-touch-icon.png",
   "assets/icons/icon-192.png",
@@ -13,11 +13,6 @@ const FILES = [
   "css/app.css",
   "css/base.css",
   "css/tokens.css",
-  "data/fatiha-align.json",
-  "data/mirrors-status.json",
-  "data/reciters-status.json",
-  "data/text-fa.fooladvand.json",
-  "data/text-quran-simple.json",
   "fonts/amiri-quran-arabic-400-normal.woff2",
   "fonts/scheherazade-new-arabic-400-normal.woff2",
   "fonts/scheherazade-new-arabic-700-normal.woff2",
@@ -116,6 +111,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin || !url.href.startsWith(scope)) return
+  if (url.pathname.endsWith('/audio-test.html')) return // صفحهٔ مستقل تست صوت؛ مستقیم از شبکه
   if (req.mode === 'navigate') {
     // هر مسیر درون اپ (لینک عمیق) = پوسته؛ آفلاین هم کار می‌کند. روتر کلاینت مسیر را می‌خواند.
     e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(abs('index.html'))) || fetch(req)))

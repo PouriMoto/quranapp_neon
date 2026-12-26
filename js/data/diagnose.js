@@ -41,7 +41,7 @@ export async function runDiagnostics(onLine, { reciter = CONFIG.DEFAULT_RECITER 
       const r = await withTimeout(fetch(src.base + pathFor(src, `/surah/112/${reciter}`), { headers: { accept: 'application/json' } }), 15000)
       const j = await r.json(); const ay = j?.data?.ayahs ?? []
       L(`${r.ok && ay.length ? '✓' : '✗'} ${src.name}: HTTP ${r.status}، ${ay.length} آیه، ${T(performance.now() - t0)}`)
-      if (ay[0]?.audio) audioUrls.push([`لینک صوتِ ${src.name}`, ay[0].audio])
+      if (ay[0]?.audio) audioUrls.push([`لینک صوتِ ${src.name} (${new URL(ay[0].audio).hostname})`, ay[0].audio])
     } catch (e) { L(`✗ ${src.name}: ${e.message === 'timeout' ? 'timeout' : 'CORS/شبکه'} (${T(performance.now() - t0)})`) }
   }
   L('— صوت آیهٔ ۱۱۲:۱ (پخش = <audio>، دانلود = fetch با CORS) —')

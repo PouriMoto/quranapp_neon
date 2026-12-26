@@ -29,11 +29,11 @@ ok(await p.locator('.nav-item').count() === 4, 'نوار پایین هنوز ۴ 
 }
 // ——— چند API: سرور اصلی خاموش، جایگزین روشن
 {
-  const c3 = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', serviceWorkers: 'block' }); const m3 = await installMock(c3, { alquranDown: true })
+  const c3 = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', serviceWorkers: 'block' }); const m3 = await installMock(c3, { quranhubDown: true })
   const q = await c3.newPage(); await q.goto(U + '/quran/108'); await q.waitForSelector('.ayah', { timeout: 30000 })
-  ok(m3.opts.hits.quranhub > 0 && !m3.opts.hits.alquran, 'سرور اول (Al Quran Cloud) خاموش: متن سوره از QuranHub آمد')
+  ok(m3.opts.hits.alquran > 0 && !m3.opts.hits.quranhub, 'سرور اول (QuranHub) خاموش: متن سوره از Al Quran Cloud آمد')
   const c5 = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', serviceWorkers: 'block' }); const m5 = await installMock(c5)
-  { const q5 = await c5.newPage(); await q5.goto(U + '/quran/108'); await q5.waitForSelector('.ayah'); ok(m5.opts.hits.alquran > 0 && !m5.opts.hits.quranhub, 'ترتیب: Al Quran Cloud اول است و QuranHub لازم نشد') } await c5.close()
+  { const q5 = await c5.newPage(); await q5.goto(U + '/quran/108'); await q5.waitForSelector('.ayah'); ok(m5.opts.hits.quranhub > 0 && !m5.opts.hits.alquran, 'ترتیب: QuranHub اول است و Al Quran Cloud لازم نشد') } await c5.close()
   ok(await q.locator('.ayah').count() === 3, 'سورهٔ ۱۰۸ با ۳ آیه نمایش داده شد')
   await q.waitForFunction(() => /سرور جایگزین/.test(document.querySelector('.toast')?.textContent || ''), null, { timeout: 5000 }).then(() => ok(true, 'toast «سرور جایگزین… کمی صبر کنید»')).catch(() => ok(false, 'toast سرور جایگزین دیده نشد'))
   await c3.close()
@@ -48,6 +48,37 @@ ok(await p.locator('.nav-item').count() === 4, 'نوار پایین هنوز ۴ 
   ok(/everyayah\.com\/data\/Abdul_Basit_Murattal_192kbps\/108002\.mp3$/.test(src), 'لینک API خراب: پخش به منبع جایگزین رفت (' + src.split('/').slice(-3).join('/') + ')')
   ok(await q.evaluate(async () => { const { player } = await import('/js/player/player.js'); return !player.error }), 'پلیر در حالت خطا نیست')
   await c4.close()
+}
+// ——— لینک API خراب: آینه بی‌معطلی پخش می‌شود و دانلود (حتی حمد) کامل می‌شود
+{
+  const c7 = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', serviceWorkers: 'block' }); await installMock(c7, { mirrorsUp: true })
+  let apiAudio = 0
+  await c7.route('https://cdn.mock/**', (r) => { apiAudio++; return r.abort('connectionrefused') })
+  const q = await c7.newPage(); await q.goto(U + '/quran/1'); await q.waitForSelector('.ayah')
+  const got = await q.evaluate(async () => {
+    const d = await import('/js/data/downloads.js'); d.startDownload(1)
+    for (let i = 0; i < 80 && d.jobOf(1)?.status === 'running'; i++) await new Promise((r) => setTimeout(r, 250))
+    return { status: d.jobOf(1)?.status, n: (await d.surahStatus(1)).audio }
+  })
+  ok(got.status === 'done' && got.n === 7 && apiAudio === 0, 'حمد: دانلود کامل از آینه ' + JSON.stringify(got))
+  await q.evaluate(async () => { const { playSingle } = await import('/js/player/quran-audio.js'); await playSingle(1, 7) })
+  await q.waitForTimeout(600)
+  const src = await q.evaluate(async () => (await import('/js/player/player.js')).player.audio.src)
+  ok(src.startsWith('blob:') && apiAudio === 0, 'حمد: آیهٔ ۷ از دانلود پخش شد')
+  await q.evaluate(async () => { const { playSingle } = await import('/js/player/quran-audio.js'); await playSingle(108, 2) })
+  await q.waitForTimeout(600)
+  const s2 = await q.evaluate(async () => (await import('/js/player/player.js')).player.audio.src)
+  ok(/everyayah\.com\/.*108002\.mp3$/.test(s2) && apiAudio === 0, 'پخش آنلاین: مستقیم از everyayah، بدون لینک API')
+  await c7.close()
+}
+// ——— آینه‌ها خاموش: لینک خود API پشتیبان است
+{
+  const c8 = await b.newContext({ viewport: { width: 390, height: 800 }, locale: 'fa-IR', serviceWorkers: 'block' }); await installMock(c8)
+  const q = await c8.newPage(); await q.goto(U + '/quran/108'); await q.waitForSelector('.ayah')
+  await q.evaluate(async () => { const { playSingle } = await import('/js/player/quran-audio.js'); await playSingle(108, 2) })
+  let src = ''; for (let i = 0; i < 40 && !/cdn\.mock/.test(src); i++) { await q.waitForTimeout(250); src = await q.evaluate(async () => (await import('/js/player/player.js')).player.audio.src) }
+  ok(/cdn\.mock/.test(src), 'آینه‌ها خراب: پخش به لینک API رفت')
+  await c8.close()
 }
 // ——— تشخیص اتصال داخل اپ
 {

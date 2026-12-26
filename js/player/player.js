@@ -31,7 +31,7 @@ class Player extends Emitter {
     a.addEventListener('timeupdate', () => { this.emit('time'); this.#msPos(); if (Date.now() - this.#lastSave > 5000) { this.#lastSave = Date.now(); this.#save() } })
     a.addEventListener('durationchange', () => this.emit('time'))
     a.addEventListener('loadeddata', () => this.#clearWatch()); a.addEventListener('playing', () => this.#clearWatch())
-    a.addEventListener('error', () => { if (!a.getAttribute('src') || Date.now() - this.#foAt < 400) return; if (this.#failover(this.#seq)) return; if (this.current?.bism) { this.#clearWatch(); this.#step(1); return } this.error = true; this.playing = false; this.emit('state'); toast('پخش نشد؛ اتصال را بررسی کنید', 'warn') })
+    a.addEventListener('error', () => { if (!a.getAttribute('src') || !a.error) return; if (this.#failover(this.#seq)) return; if (this.current?.bism) { this.#clearWatch(); this.#step(1); return } this.error = true; this.playing = false; this.emit('state'); toast('پخش نشد؛ اتصال را بررسی کنید', 'warn') })
     addEventListener('pagehide', () => this.#save())
     const r = readJson(RESUME, null)
     if (r?.track?.src) { this.current = r.track; this.#pendingSeek = r.time || 0 } // بدون بارگیری فایل تا اولین پخش

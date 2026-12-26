@@ -113,7 +113,8 @@ export async function mount(root) {
       playBtn.replaceChildren(icon(on ? 'pause' : 'play', 20), h('span', null, on ? 'توقف' : 'پخش')); playBtn.setAttribute('aria-label', on ? 'توقف پخش آیه' : 'پخش همین آیه')
     }
     card._drawPlay()
-    card.append(
+    // append بومی مقدار null را به‌صورت متن «null» می‌نویسد؛ پس حذفش می‌کنیم
+    card.append(...[
       h('div', { class: 'tcard__top' }, toggle, h('span', { class: 'status status--' + st }, STATUS[st])),
       body,
       (r.tags?.length || r.note) ? h('div', { class: 'tcard__meta' }, ...(r.tags ?? []).map((id) => h('span', { class: 'tag' }, catName(id))), r.note ? h('p', { class: 'tcard__note' }, r.note) : null) : null,
@@ -123,7 +124,7 @@ export async function mount(root) {
         act('sparkles', 'دسته', () => openCats(r)),
         act('pencil', r.note ? 'ویرایش یادداشت' : 'یادداشت', () => openNote(r)),
         h('button', { type: 'button', class: 'tcard__btn', disabled: true, title: 'به‌زودی', 'aria-label': 'ساخت ویدیو (به‌زودی)' }, icon('play', 20), h('span', null, 'ویدیو · به‌زودی')),
-        act('trash-2', 'حذف', async () => { const rec = { ...r }; await toggleAyahFav(r.s, r.n); toast('از گنجینه حذف شد', '', { label: 'بازگردانی', fn: () => restoreFav(rec) }) }, 'danger')))
+        act('trash-2', 'حذف', async () => { const rec = { ...r }; await toggleAyahFav(r.s, r.n); toast('از گنجینه حذف شد', '', { label: 'بازگردانی', fn: () => restoreFav(rec) }) }, 'danger'))].filter(Boolean))
     return card
   }
   const act = (ic, label, fn, cls = '', attrs = {}) => h('button', { type: 'button', class: 'tcard__btn ' + cls, 'aria-label': label, onclick: fn, ...attrs }, icon(ic, 20), h('span', null, label))

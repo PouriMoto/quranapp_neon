@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تست منابع صوت قرآن</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#061315;color:#e6fffb;line-height:1.8}
+button{font:inherit;min-height:48px;padding:0 20px;border:0;border-radius:12px;background:#36ffe0;color:#061315;margin:0 0 8px 8px}
+button:disabled{opacity:.5}
+pre{white-space:pre-wrap;word-break:break-all;direction:rtl;background:#0d2023;padding:12px;border-radius:12px;font-size:13px}
+</style>
+</head>
+<body>
+<h1>تست منابع صوت</h1>
+<p><b>اول VPN را کاملاً خاموش کنید</b>، بعد «شروع» را بزنید. چند دقیقه طول می‌کشد؛ صفحه را نبندید. صدا پخش نمی‌شود (بی‌صدا سنجیده می‌شود).</p>
+<button id="go">شروع</button><button id="copy">کپی نتیجه</button>
+<pre id="out"></pre>
+<script>
+const out = document.getElementById('out')
+const L = (s) => { out.textContent += s + '\n' }
+const sec = (t0) => ((performance.now() - t0) / 1000).toFixed(1) + 's'
+const bust = (u) => u + (u.includes('?') ? '&' : '?') + '_=' + Date.now() // نتیجهٔ کش مرورگر حساب نشود
+
+// پخش واقعی (بی‌صدا): فقط وقتی زمان پخش جلو رفت ✓ است
+function play(url) {
+  return new Promise((done) => {
+    const a = new Audio(); a.muted = true
+    let over = false
+    const end = (r) => { if (over) return; over = true; clearTimeout(t); a.pause(); a.removeAttribute('src'); a.load(); done(r) }
+    const t = setTimeout(() => end('✗ timeout'), 25000)
+    a.ontimeupdate = () => { if (a.currentTime > 0.3) end('✓') }
+    a.onerror = () => end('✗ خطا ' + (a.error ? a.error.code : ''))
+    a.src = bust(url)
+    a.play().catch((e) => { if (e.name === 'NotAllowedError') end('✗ مرورگر اجازه نداد') })
+  })
+}
+async function get(url, mode) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40000)
+  try {
+    const r = await fetch(bust(url), { mode, cache: 'no-store', signal: ctl.signal })
+    if (mode === 'no-cors') { ctl.abort(); return { reached: true } }
+    const size = (await r.blob()).size
+    return { status: r.status, size }
+  } catch (e) { return { error: e.name === 'AbortError' ? 'timeout' : 'network' } } finally { clearTimeout(t) }
+}
+async function test(name, url) {
+  const t0 = performance.now()
+  const p = await play(url), tp = sec(t0)
+  const t1 = performance.now()
+  const d = await get(url, 'cors')
+  let dl
+  if (d.size > 1000 && d.status === 200) dl = '✓ ' + Math.round(d.size / 1024) + 'KB در ' + sec(t1)
+  else if (d.status) dl = '✗ HTTP ' + d.status + ' (' + d.size + ' بایت)'
+  else if ((await get(url, 'no-cors')).reached) dl = '✗ سرور در دسترس است ولی خواندن مسدود (CORS)'
+  else dl = '✗ سرور در دسترس نیست (فیلتر/قطع/' + d.error + ')'
+  L(name + '\n   ' + url + '\n   پخش: ' + p + ' (' + tp + ') · دانلود: ' + dl)
+}
+// لینک‌هایی که خود APIها می‌دهند
+async function apiLinks(name, api) {
+  const t0 = performance.now()
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000)
+  try {
+    const j = await (await fetch(api, { cache: 'no-store', signal: ctl.signal })).json()
+    const a = j.data.ayahs ? j.data.ayahs[0] : j.data
+    const links = [...new Set([a.audio, ...(a.audioSecondary || [])].filter(Boolean))]
+    L(name + ': API ✓ ' + sec(t0) + '، ' + links.length + ' لینک صوت')
+    return links.map((u, i) => [name + ' لینک ' + (i + 1), u])
+  } catch (e) { L(name + ': API ✗ (' + sec(t0) + ')'); return [] } finally { clearTimeout(t) }
+}
+const here = new URL('.', location.href).href
+const FIXED = [
+  ['شاهد: فایل روی همین سایت', here + 'assets/audio/sample/112/1.mp3'],
+  ['everyayah.com', 'https://everyayah.com/data/Alafasy_128kbps/002255.mp3'],
+  ['cdn.islamic.network', 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3'],
+  ['verses.quran.com', 'https://verses.quran.com/Alafasy/mp3/002255.mp3'],
+  ['verses.quran.foundation', 'https://verses.quran.foundation/Alafasy/mp3/002255.mp3'],
+  ['audio.qurancdn.com', 'https://audio.qurancdn.com/Alafasy/mp3/002255.mp3'],
+  ['tanzil.net', 'https://tanzil.net/res/audio/alafasy/002255.mp3'],
+  ['download.quranicaudio.com (کل سوره)', 'https://download.quranicaudio.com/qdc/abu_bakr_shatri/murattal/112.mp3'],
+  ['server8.mp3quran.net (کل سوره)', 'https://server8.mp3quran.net/afs/112.mp3'],
+]
+document.getElementById('go').onclick = async (ev) => {
+  ev.target.disabled = true; out.textContent = ''
+  L('مبدأ: ' + location.origin + ' · ' + new Date().toLocaleString('fa-IR'))
+  L(navigator.userAgent)
+  const list = [...FIXED,
+    ...await apiLinks('QuranHub', 'https://api.quranhub.com/v1/ayah/2:255/ar.alafasy.hafs'),
+    ...await apiLinks('Al Quran Cloud', 'https://api.alquran.cloud/v1/ayah/2:255/ar.alafasy')]
+  for (const [n, u] of list) await test(n, u)
+  L('پایان.')
+  ev.target.disabled = false
+}
+document.getElementById('copy').onclick = () => navigator.clipboard.writeText(out.textContent).catch(() => getSelection().selectAllChildren(out))
+</script>
+</body>
+</html>

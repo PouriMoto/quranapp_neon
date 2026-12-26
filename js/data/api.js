@@ -21,7 +21,9 @@ export async function apiGet(path, opts = {}) {
   for (let k = 0; k < list.length; k++) {
     const src = list[k]
     try {
-      const r = await getFrom(src.base, pathFor(src, path), { ...opts, retries: list.length > 1 ? Math.min(opts.retries ?? 2, 1) : opts.retries })
+      // تا وقتی منبع دیگری مانده، زیاد معطل نمی‌شویم؛ منبع آخر فرصت کامل دارد
+      const quick = k < list.length - 1 ? { retries: 0, timeout: 8000 } : { retries: list.length > 1 ? 1 : opts.retries }
+      const r = await getFrom(src.base, pathFor(src, path), { ...opts, ...quick })
       preferred = src.id; preferredAt = Date.now(); return r
     } catch (e) {
       if (e.aborted) throw e

@@ -19,7 +19,7 @@ jobs:
       - name: فقط فایل‌های اپ
         run: |
           mkdir _site
-          cp -r index.html 404.html manifest.webmanifest sw.js .nojekyll css js fonts assets _site/
+          cp -r index.html 404.html audio-test.html manifest.webmanifest sw.js .nojekyll css js fonts assets _site/
           if [ -d data ]; then cp -r data _site/; fi   # متن همراه اپ (tools/fetch-quran-text.mjs)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
